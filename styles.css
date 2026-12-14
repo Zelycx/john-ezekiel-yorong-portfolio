@@ -5,23 +5,22 @@
    Palette: deep navy, dark blue, azure, ice cyan, pale blue, luminous white,
    restrained gold. CSS only; no external dependencies.
 
-   TABLE OF CONTENTS (simple comments mark each section; nothing hidden):
-     1. Theme colors and variables
-     2. Global styles + buttons/links/inputs + accessibility
-     3. Typography
-     4. Header and navigation
-     5. Hero and profile image
-     6. About timeline + expandable dropdowns
-     7. Featured projects
-     8. Other projects
-     9. Skills pie chart + segments
-     10. Skills technology information panel
-     11. Achievements
-     12. Contact
-     13. Footer
-     14. Responsive styles
-     15. Reduced motion
-   Later rules override earlier ones. Editing a value once in section 1 updates everywhere it is used.
+   FILE MAP (base styles follow the page structure):
+     1. Theme tokens
+     2. Global styles, typography, and shared controls
+     3. Site header and navigation
+     4. Home / Hero
+     5. About
+     6. Featured Projects and Other Projects
+     7. Skills
+     8. Achievements
+     9. Contact and footer
+     10. Responsive and reduced-motion rules
+     11. Later section refinements and shared visual effects
+   Section-specific refinements stay after the base styles because their later
+   position is part of the CSS cascade. Responsive rules stay near the styles
+   they change; search for `@media` to find a breakpoint. Theme tokens below
+   can be edited once and are reused throughout the file.
    ========================================================================= */
 
 
@@ -122,7 +121,7 @@
 
 /* =========================================================================
    2. Global styles
-   Subtle dark celestial background; restrained gradients; no effects.
+   Shared page layout, typography, links, focus states, and controls.
    ========================================================================= */
 
 *,
@@ -502,7 +501,7 @@ label {
 
 
 /* =========================================================================
-   4. Header
+   3. Site header and navigation
    ========================================================================= */
 
 .site-header {
@@ -525,7 +524,7 @@ label {
   padding: var(--space-3) var(--space-4);
 }
 
-/* Mobile navigation toggle (behavior handled separately) */
+/* Legacy mobile toggle styles; the current navigation has no toggle button. */
 .site-header__nav-toggle {
   padding: var(--space-2) var(--space-4);
   border: 1px solid var(--color-border-strong);
@@ -575,7 +574,7 @@ label {
 }
 
 /* =========================================================================
-   5. Hero and profile image
+   4. Home / Hero
    ========================================================================= */
 
 .hero {
@@ -642,7 +641,7 @@ label {
 
 
 /* =========================================================================
-   6. About dropdowns
+   5. About
    ========================================================================= */
 
 .about__grid {
@@ -700,7 +699,7 @@ label {
 
 
 /* =========================================================================
-   7. Featured projects
+   6. Projects
    ========================================================================= */
 
 .project-filters {
@@ -884,7 +883,7 @@ label {
 
 
 /* =========================================================================
-   8. Other projects
+   Other Projects
    ========================================================================= */
 
 .other-projects {
@@ -929,8 +928,8 @@ label {
 
 
 /* =========================================================================
-   9. Skills chart
-   Simple category layouts; readable names; subtle blue highlights.
+   7. Skills and technology panels
+   Category tabs, technology names, and icon cards.
    ========================================================================= */
 
 .skills-filters {
@@ -1022,7 +1021,7 @@ label {
 
 
 /* =========================================================================
-   10. Achievements
+   8. Achievements
    Organized panels; scannable names/results; small gold accents;
    properly sized images.
    ========================================================================= */
@@ -1141,7 +1140,7 @@ label {
 
 
 /* =========================================================================
-   11. Contact
+   9. Contact
    ========================================================================= */
 
 .contact__grid {
@@ -1210,7 +1209,7 @@ label {
 
 
 /* =========================================================================
-   13. Footer
+   Footer (continues the Contact and page-end styles)
    ========================================================================= */
 
 .site-footer {
@@ -1283,7 +1282,7 @@ label {
 
 
 /* =========================================================================
-   14. Responsive styles
+   10. Responsive styles
    Desktop / laptop / tablet / mobile. No horizontal scrolling;
    images resize naturally; layouts collapse to single column.
    ========================================================================= */
@@ -1865,7 +1864,8 @@ summary:focus-visible {
 
 
 
-/* ---------- Skills pie-chart category selector (pure CSS, no JS) ---------- */
+/* Legacy Skills pie-chart styles. The current markup uses category tabs and
+   technology cards; these old selectors are kept without matching HTML. */
 .skills-chart {
   display: grid;
   grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
@@ -2217,7 +2217,8 @@ html { scroll-padding-top: calc(var(--header-height) + var(--space-4)); }
 .about__summary:hover { background-color: var(--color-primary-tint); }
 .about__summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 
-/* ---- 7. Projects + detail states (native <details>, CSS-only) ---- */
+/* ---- 7. Projects + detail states ----
+   Native <details> remains the no-JavaScript fallback for project cards. */
 .project-card { min-width: 0; }
 .project-card__preview { min-width: 0; }
 .project-card__image { min-width: 0; }
@@ -2244,7 +2245,8 @@ html { scroll-padding-top: calc(var(--header-height) + var(--space-4)); }
 /* native summary still returns to list when re-activated; no invented control */
 .project-card__details[open] > summary { position: sticky; top: calc(var(--header-height) + var(--space-2)); }
 
-/* ---- 8. Skills pie chart (left) + 9. technology panel (right) ---- */
+/* ---- Legacy Skills pie chart + technology panel styles ----
+   The current Skills view uses category tabs and technology cards. */
 .skills-chart {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);   /* balanced two columns */
   gap: var(--space-7);
@@ -2401,8 +2403,9 @@ html { scroll-padding-top: calc(var(--header-height) + var(--space-4)); }
 
 
 /* =========================================================================
-   STAGE 4 (CSS-ONLY) — isolated project expansion + interactive pie slices.
-   No HTML/JS/asset changes. Nothing here alters other sections.
+   Older project disclosure styles and retired Skills pie-chart selectors.
+   The project disclosure rules remain useful without JavaScript; the current
+   Skills markup uses tabs and technology cards, not a pie chart.
    ========================================================================= */
 
 /* ---------- 1. Project grids: no sibling stretching ---------- */
@@ -2612,8 +2615,8 @@ html { scroll-padding-top: calc(var(--header-height) + var(--space-4)); }
 
 
 /* =========================================================================
-   STAGE 5 (CSS-ONLY) — fix pie chart shape + EXTERNAL hover label.
-   No HTML/JS/asset changes. Only the Skills pie is adjusted.
+   Legacy Skills pie-chart refinements. No current Skills markup uses these
+   selectors; the styles are kept in place and are not part of the tab layout.
    ========================================================================= */
 
 /* 1. properly shaped, centered, undistorted circle; 7 segments, no gaps/overlap */
@@ -2969,10 +2972,10 @@ html { scroll-padding-top: calc(var(--header-height) + var(--space-4)); }
 }
 
 /* =========================================================================
-   FOCUSED HERO / ABOUT / ACHIEVEMENTS / SKILLS REDESIGN
-   Scoped additions only; existing tokens, comments, architecture, navigation,
-   Earth loading scene, and unrelated sections are unchanged. Midnight navy,
-   pearl-white, glacial blue, and restrained gold are reused.
+   SECTION REFINEMENTS
+   Later rules refine the Home, About, Achievements, Skills, Projects, Contact,
+   and shared components. Keep this layer after the base styles so its overrides
+   continue to win in the existing cascade.
    ========================================================================= */
 
 /* ---- HERO ---- */
@@ -3050,47 +3053,6 @@ html { scroll-padding-top: calc(var(--header-height) + var(--space-4)); }
 }
 .hero__social-link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .hero__social-name { overflow-wrap: anywhere; }
-
-/* CV preview: native modal, no fake asset. */
-.cv-modal {
-  grid-column: 1;
-  width: min(92vw, 760px);
-  max-width: calc(100vw - 2 * var(--space-4));
-  padding: 0;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-lg);
-  background: var(--color-background-soft);
-  color: var(--color-text);
-  box-shadow: var(--shadow-md);
-}
-.cv-modal::backdrop { background: rgba(2, 8, 16, 0.72); }
-.cv-modal__panel { position: relative; padding: clamp(1.25rem, 4vw, 2rem); }
-.cv-modal__title { margin: var(--space-2) 0 var(--space-3); color: var(--color-white); }
-.cv-modal__close {
-  position: absolute;
-  top: var(--space-3);
-  right: var(--space-3);
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--color-border);
-  border-radius: 50%;
-  background: var(--color-surface-raised);
-  color: var(--color-text);
-  font-size: 1.4rem;
-  line-height: 1;
-  cursor: pointer;
-}
-.cv-modal__close:hover,
-.cv-modal__close:focus-visible { border-color: var(--color-gold); color: var(--color-gold-light); }
-.cv-modal__close:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.cv-modal__preview {
-  margin-top: var(--space-5);
-  padding: var(--space-5);
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: rgba(7, 17, 29, 0.55);
-  color: var(--color-text-muted);
-}
 
 /* ---- ABOUT ---- */
 .about__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
@@ -3261,7 +3223,6 @@ html { scroll-padding-top: calc(var(--header-height) + var(--space-4)); }
   .hero__actions .button { width: 100%; }
   .about__actions { display: grid; grid-template-columns: minmax(0, 1fr); }
   .about__actions .button { width: 100%; }
-  .cv-modal { width: calc(100vw - 1rem); max-width: calc(100vw - 1rem); }
 }
 
 /* ---- REDUCED MOTION ---- */
@@ -4288,8 +4249,7 @@ main > section.main-section.is-view-active { animation: portfolio-view-enter 180
 .skills-panel.skills-category,
 .achievement-panel,
 .project-overlay__panel,
-.lightbox__panel,
-.cv-modal__panel {
+.lightbox__panel {
   background: var(--glass-bg-strong);
   border: 1px solid var(--glass-border);
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));

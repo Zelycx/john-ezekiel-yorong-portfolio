@@ -1,22 +1,15 @@
 /* =========================================================================
    CIEL PORTFOLIO — script.js
 
-   This file is intentionally tiny.
-
-   Only ONE thing is handled here: switching the Hero profile image.
-   Everything else on the page is plain HTML + CSS and needs no JavaScript.
+   This file handles the Hero profile image toggle and its pointer reveal.
+   Other interactive features are grouped in sections.js, navigation.js,
+   and motion.js.
 
    ---------------------------------------------------------------------
-   NO other features are wired in this file. These are native HTML and
-   need no JavaScript at all:
-     - Expandable About sections, project "Show Details", and
-       "Show Other Projects"  -> native <details> / <summary>
-     - Skills pie-chart hover + category selection -> CSS (:hover/:focus + :has)
-     - Contact links -> normal <a href> links
-   Project filters, skill filters, mobile nav toggle, and back-to-top
-   expose their hooks (data-action, id, aria-*), but THIS file does not wire
-   them. Those controls are handled elsewhere and are intentionally
-   untouched here.
+   About disclosures use native <details>. Project cards begin as HTML and
+   sections.js moves and renders their content in the shared project view.
+   Skill categories, achievement chapters, phone copying, Contact backgrounds,
+   image viewing, section navigation, and reveals have separate feature files.
    ---------------------------------------------------------------------
 
    HTML + JS connection (see index.html):
@@ -117,6 +110,7 @@
   var PROFILE_REVEAL_MAX_DELTA = 0.05;     // clamp frame gaps for consistent easing
   var PROFILE_REVEAL_EPSILON = 0.08;       // stop when effectively at rest
 
+  // Write the current reveal center and size to the existing profile button.
   function applyProfileRevealPosition() {
     profileToggleButton.style.setProperty("--reveal-x", revealCurrentX + "px");
     profileToggleButton.style.setProperty("--reveal-y", revealCurrentY + "px");
@@ -148,12 +142,14 @@
     startProfileRevealAnimation();
   }
 
+  // Start one animation frame loop only when movement is needed.
   function startProfileRevealAnimation() {
     if (revealFrame !== null || !revealActive) return;
     revealLastTime = null;
     revealFrame = window.requestAnimationFrame(updateProfileRevealFrame);
   }
 
+  // Ease the reveal mask toward the pointer target and stop when it settles.
   function updateProfileRevealFrame(time) {
     revealFrame = null;
     if (!revealActive) return;
@@ -193,6 +189,7 @@
     revealFrame = window.requestAnimationFrame(updateProfileRevealFrame);
   }
 
+  // Show the Rimuru image around a mouse or pen pointer while hovering.
   function showProfileReveal(event) {
     revealActive = true;
     profileToggleButton.classList.add("is-revealing");
@@ -238,6 +235,7 @@
     else startProfileRevealAnimation();
   }
 
+  // Hide and reset the reveal mask when the pointer or focus leaves the control.
   function hideProfileReveal() {
     revealActive = false;
     revealClickActive = false;

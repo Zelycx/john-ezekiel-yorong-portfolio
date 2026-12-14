@@ -32,15 +32,22 @@
   var enterFrame = null;
   var reducedMotionQuery = null;
 
+  /* -------------------------- DOM readiness -------------------------- */
+
+  // Start navigation after the main section elements have been parsed.
   function ready(fn) {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fn, { once: true });
     else fn();
   }
 
+  /* ---------------------------- URL hashes ---------------------------- */
+
+  // Decode a hash safely; malformed percent escapes should not stop navigation.
   function safeDecode(value) {
     try { return decodeURIComponent(value); } catch (e) { return value; }
   }
 
+  // Read the current URL fragment as a normalized section key.
   function hashKey() {
     return safeDecode(String(window.location.hash || "").replace(/^#/, "")).trim().toLowerCase();
   }
@@ -56,12 +63,17 @@
     return HOME_SECTION_ID; // invalid hashes safely fall back Home
   }
 
+  // Resolve the URL fragment to an existing main section.
   function requestedSection() { return sectionForKey(hashKey()); }
 
+  // Use #home in the URL while the Home section keeps its existing #hero ID.
   function canonicalHash(sectionId) {
     return sectionId === HOME_SECTION_ID ? HOME_HASH : sectionId;
   }
 
+  /* ------------------------ Section switching ------------------------ */
+
+  // Return the page to the top after the next section becomes visible.
   function resetScroll() {
     // Reset after `hidden=false`; no smooth scrolling on section switching.
     var root = document.documentElement;
@@ -72,6 +84,7 @@
     if (main) main.scrollTop = 0;
   }
 
+  // Mark the link for the active section and clear the state from the others.
   function updateNavigation(sectionId) {
     navLinks.forEach(function (link) {
       var href = link.getAttribute("href") || "";
@@ -128,6 +141,7 @@
     return target.id;
   }
 
+  // Update the visible section after a direct link, hash, or history change.
   function syncFromLocation(options) {
     showSection(requestedSection(), options || { updateHash: false });
     // Normalize invalid/missing hashes and canonical Home without adding history.
@@ -137,6 +151,9 @@
     }
   }
 
+  /* --------------------------- User events --------------------------- */
+
+  // Switch sections for internal links while leaving skip and external links alone.
   function onInternalClick(event) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 
@@ -156,8 +173,13 @@
     showSection(targetId);
   }
 
+  // Keep the visible section aligned with a changed URL fragment.
   function onHashChange() { syncFromLocation({ updateHash: false }); }
+
+  // Keep the visible section aligned when Back or Forward changes history.
   function onPopState() { syncFromLocation({ updateHash: false }); }
+
+  /* --------------------------- Initialization --------------------------- */
 
   ready(function () {
     sections = Array.from(document.querySelectorAll(MAIN_SELECTOR));

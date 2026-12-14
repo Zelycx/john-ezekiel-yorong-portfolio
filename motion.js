@@ -36,6 +36,7 @@
 
   /* ------------------------- reduced motion ------------------------- */
 
+  // Read the current accessibility preference before starting an animation.
   function reducedMotion() {
     return !!(motionQuery && motionQuery.matches);
   }
@@ -72,6 +73,7 @@
     });
   }
 
+  // Reveal sections as they enter view, then stop observing each one.
   function onIntersect(entries, obs) {
     for (var i = 0; i < entries.length; i++) {
       var entry = entries[i];
@@ -82,12 +84,14 @@
     }
   }
 
+  // Make every observed section visible when reduced motion is enabled.
   function revealAll() {
     for (var i = 0; i < revealedTargets.length; i++) {
       revealedTargets[i].classList.add("is-visible");
     }
   }
 
+  // Stop the observer when preferences change or the page unloads.
   function teardownReveal() {
     if (observer) {
       observer.disconnect();
@@ -95,6 +99,7 @@
     }
   }
 
+  // Add scroll reveals only when motion is allowed and IntersectionObserver exists.
   function setupReveal() {
     // Nothing to reveal / respect reduced motion: keep everything visible.
     if (reducedMotion()) {
@@ -138,6 +143,7 @@
 
   /* ---------------------- react to pref changes ---------------------- */
 
+  // Rebuild or remove section reveals when the OS motion setting changes.
   function onMotionPreferenceChange() {
     if (reducedMotion()) {
       teardownReveal();
@@ -159,6 +165,7 @@
 
   /* ------------------------------ setup ------------------------------ */
 
+  // Wait until the page sections exist before selecting animation targets.
   function ready(fn) {
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", fn, { once: true });

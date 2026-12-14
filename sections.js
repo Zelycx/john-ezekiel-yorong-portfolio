@@ -1,9 +1,10 @@
 /* =========================================================================
    FOCUSED SECTION INTERACTIONS — sections.js
 
-   Vanilla JavaScript only. No dependencies, no extra animation loop, no
-   duplicate event listeners, and no changes to Hero profile toggling,
-   navigation, Projects, Contact, or the Earth/magic-circle loading scene.
+   Vanilla JavaScript only. No dependencies or extra animation loop.
+   Feature groups below handle achievements, skills, projects, Contact
+   backgrounds, the shared image viewer, and phone-number copying. Hero profile
+   toggling and main-section navigation live in their own files.
 
    ACHIEVEMENTS
       - Keep the original achievement markup/content in HTML.
@@ -13,13 +14,13 @@
       - Restrained CSS transition only; no invented content.
 
    SKILLS
-      - Seven existing categories; no pie chart / percentages.
+      - Seven existing categories; no pie chart or ratings.
       - W3C ARIA tab keyboard behavior; one panel at a time.
-      - Existing skill names remain the only skill data.
+      - Existing HTML skill entries plus the additions listed in initialization.
 
    CV
-      - Native <dialog>; no fake CV. If no actual CV asset exists, no
-      Download CV button is rendered. Escape/focus behavior uses platform.
+      - Hero Check CV / Download CV are plain anchors to the existing
+        Assets/CV PDF (new tab / download attribute); no JavaScript needed.
    ========================================================================= */
 
 (function () {
@@ -27,6 +28,7 @@
 
   /* ------------------------------ utilities ------------------------------ */
 
+  // Run a feature initializer after its HTML is available.
   function ready(fn) {
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", fn, { once: true });
@@ -35,6 +37,7 @@
     }
   }
 
+  // Return an element's trimmed text, or an empty string when it is missing.
   function text(el) {
     return el ? el.textContent.trim() : "";
   }
@@ -78,6 +81,7 @@
   var ACHIEVEMENT_PAYPAL_LOGO_REQUESTED = "Assets/Project%20Images/Project%20Logos/paypal.logo.png"; // PayPal AI Hackathon achievement image (distinct from project thumbnail below)
   var ACHIEVEMENT_PAYPAL_LOGO_FALLBACK = "Assets/Project%20Images/Project%20Logos/paypal%20logo.png"; // only PayPal asset present in workspace at audit time
 
+  // Choose the background image shown on an achievement chapter selector.
   function achievementSelectionImage(card, title) {
     var normalizedTitle = String(title || "").toLowerCase();
 
@@ -218,6 +222,7 @@
 
     var tabs = Array.from(list.querySelectorAll('[role="tab"]'));
 
+    // Select one achievement tab and show its matching original achievement card.
     function activateChapter(index, moveFocus) {
       tabs.forEach(function (tab, i) {
         var selected = i === index;
@@ -286,6 +291,7 @@
     }
   }
 
+  // Add a real local icon to a skill already listed in the selected panel.
   function upgradeExistingSkill(name, iconFile, panel) {
     var lists = panel ? [panel.querySelector(".skills-list")] : [];
     lists.forEach(function (list) {
@@ -330,6 +336,7 @@
     });
     if (!icons.length) return; // missing icons hidden safely; no invented artwork
 
+    // Build one conveyor row; the second copy is hidden from screen readers.
     function renderGroup(ariaHidden) {
       var group = document.createElement("div");
       group.className = "technology-conveyor__group";
@@ -351,6 +358,7 @@
   }
 
   /* --------------------------- Skills category tabs --------------------------- */
+  // Wire the seven skill category tabs and keep their panels in sync.
   function initSkillsTabs() {
     var tablist = document.querySelector(".skills-filters");
     if (!tablist) return;
@@ -390,6 +398,7 @@
       }
     });
 
+    // Show the chosen skill panel and update tab state and keyboard focus.
     function activateSkill(index, moveFocus) {
       tabs.forEach(function (tab, i) {
         var selected = i === index;
@@ -420,44 +429,6 @@
     activateSkill(0, false);
   }
 
-  /* ------------------------------- CV preview -------------------------------
-     Native modal dialog. Background is inert while open. Escape is handled by
-     the platform. Focus is restored to Check CV on close. No CV is fabricated. */
-  function initCvModal() {
-    var openButton = document.getElementById("check-cv");
-    var dialog = document.getElementById("cv-modal");
-    var closeButton = document.getElementById("cv-modal-close");
-    if (!openButton || !dialog) return;
-
-    var lastFocus = null;
-
-    openButton.addEventListener("click", function () {
-      lastFocus = openButton; // deterministic focus restoration, including programmatic open
-      if (typeof dialog.showModal === "function") dialog.showModal();
-      else dialog.setAttribute("open", "");
-      var close = dialog.querySelector("button");
-      if (close) close.focus();
-    });
-
-    if (closeButton) closeButton.addEventListener("click", function () { dialog.close(); });
-
-    dialog.addEventListener("close", function () {
-      if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
-    });
-
-    // Backdrop click is optional; it does not replace Escape or Close.
-    dialog.addEventListener("click", function (event) {
-      if (event.target === dialog) dialog.close();
-    });
-
-    // Explicit Escape handling complements native dialog cancel behavior.
-    dialog.addEventListener("keydown", function (event) {
-      if (event.key !== "Escape" && event.key !== "Esc") return;
-      event.preventDefault();
-      if (dialog.open) dialog.close();
-    });
-  }
-
   /* ----------------- Featured selection + Other Projects filters -----------------
      Feature three existing achievement-backed projects. Relocate original DOM
      nodes only; no project markup/data duplication. Remaining cards stay in
@@ -482,6 +453,7 @@
     "project-moneymemoryai": "Assets/Project%20Images/Project%20Logos/moneymemoryai%20logo.png"
   };
 
+  // Use the logo mapped to this project while saving any original preview images.
   function applyProjectLogoThumbnail(card) {
     var preview = card.querySelector(".project-card__preview");
     if (!preview) return;
@@ -513,7 +485,9 @@
     image.decoding = "async";
   }
 
+  // Place the featured cards, assign project categories, and wire category filters.
   function initProjectsRedesign() {
+    // Keep project cards to one thumbnail while their detail view retains images.
     var pruneProjectCardImages = function (card) {
       var previewImage = card.querySelector(".project-card__preview .project-card__image");
       if (!previewImage) return;
@@ -567,6 +541,7 @@
     };
 
     // Save original Other Projects locations for non-featured currently featured cards.
+    // Return the original Other Projects grid for cards moved out of Featured.
     function originalOtherGrid(cardId) {
       if (cardId === "project-overseer" || cardId === "project-paypal-finance-assistant") {
         var mobile = document.getElementById("subsection-mobile");
@@ -624,6 +599,7 @@
     var otherCards = Array.from(otherProjects.querySelectorAll(".project-card"));
     var activeFilter = "all";
 
+    // Filter Other Projects cards and hide category groups with no visible cards.
     function applyProjectFilter(filter) {
       activeFilter = filter || "all";
       otherCards.forEach(function (card) {
@@ -724,6 +700,7 @@
     var originalScrollX = 0;
     var originalScrollY = 0;
     var previouslyFocused = null;
+    // Read a project's title for its dedicated detail view.
     function titleOf(card) {
       var title = card.querySelector(".project-card__title");
       return title ? title.textContent.trim() : "Project";
@@ -761,6 +738,7 @@
       });
     });
 
+    // Fill the shared project view by copying content from the selected card.
     function renderProject(card) {
       titleEl.textContent = titleOf(card);
       var description = card.querySelector(".project-card__description");
@@ -785,7 +763,8 @@
 
       bodyEl.replaceChildren();
 
-      function appendSection(title, nodes) {
+    // Add a titled detail group only when the source card has content for it.
+    function appendSection(title, nodes) {
         nodes = nodes.filter(function (node) { return node; });
         if (!nodes.length) return; // optional section omitted; no empty placeholders
         var section = document.createElement("section");
@@ -798,13 +777,15 @@
         bodyEl.appendChild(section);
       }
 
-      function cloneNode(source, className) {
+    // Copy a source element so the original project card remains unchanged.
+    function cloneNode(source, className) {
         var copy = source.cloneNode(true);
         if (className) copy.className = className;
         return copy;
       }
 
-      function clonedParagraph(source, className) {
+    // Copy a paragraph and give it the class used by the project detail view.
+    function clonedParagraph(source, className) {
         var p = document.createElement("p");
         p.className = className || "project-detail-copy";
         while (source.firstChild) p.appendChild(source.firstChild); // move original inline content, no invented content
@@ -930,6 +911,7 @@
       }
     }
 
+    // Save the listing state, then display the selected project details.
     function showProject(card) {
       previouslyFocused = document.activeElement;
       originalOrigin = card;
@@ -956,6 +938,7 @@
       closeButton.focus();
     }
 
+    // Restore the project listing and return focus to the selected card button.
     function closeProject() {
       view.hidden = true;
       view.classList.remove("is-view-active");
@@ -982,6 +965,7 @@
     // returning to Projects shows the listing, never stale details. The view
     // already cannot paint over other sections because it lives inside the
     // hidden #projects section.
+    // Close project details before another main section becomes active.
     function suspendProjectForNavigation() {
       if (view.hidden) return;
       view.hidden = true;
@@ -999,10 +983,9 @@
     }
   }
 
-  /* ---------------------- Projects editorial overlay ----------------------
-     ONE reusable native dialog; details are read/cloned from existing cards.
-     No project data duplication, invented content, whole-card link conflicts,
-     or nested `<a>` inside interactive trigger. Individual links remain intact. */
+  /* ---------------------- Legacy project dialog ----------------------
+     This older dialog implementation is kept in the file but is not initialized.
+     The active project detail feature is `initProjectDetailViews()` above. */
   function initProjectsOverlay() {
     var dialog = document.getElementById("project-overlay");
     var closeButton = document.getElementById("project-overlay-close");
@@ -1019,11 +1002,13 @@
     var savedRootOverflow = "";
     var savedBodyOverflow = "";
 
+    // Read the card title for the older dialog view.
     function titleOf(card) {
       var title = card.querySelector(".project-card__title");
       return title ? title.textContent.trim() : "Project";
     }
 
+    // Populate and open the older dialog from the selected project card.
     function showProject(card) {
       previouslyFocused = document.activeElement;
       titleEl.textContent = titleOf(card);
@@ -1062,6 +1047,7 @@
       closeButton.focus();
     }
 
+    // Close the older dialog when its close control is used.
     function closeProject() { if (dialog.open) dialog.close(); }
 
     projects.forEach(function (card) {
@@ -1179,6 +1165,7 @@
       { name: "linkedin", src: "Assets/Backgrounds/ContactBacgrounds/LinkedIn.png", overlay: "linear-gradient(180deg, rgba(4,11,22,.62), rgba(4,11,22,.74))" }
     ];
 
+    // Return the contrast overlay paired with a Contact background image.
     function overlayFor(theme) {
       return theme.overlay;
     }
@@ -1193,6 +1180,7 @@
       return;
     }
 
+    // Create one decorative Contact background layer for a theme.
     function layerFor(theme) {
       var layer = document.createElement("div");
       layer.className = "contact-bg-layer";
@@ -1257,6 +1245,7 @@
     var activeGallery = [];
     var activeIndex = 0;
 
+    // Show one image in the lightbox and update its caption and position.
     function showImage(index) {
       activeIndex = (index + activeGallery.length) % activeGallery.length;
       var trigger = activeGallery[activeIndex];
@@ -1274,6 +1263,7 @@
       nextButton.hidden = !hasMultiple;
     }
 
+    // Open the lightbox for an image button and collect its optional gallery peers.
     function openLightbox(trigger) {
       activeTrigger = trigger;
       var galleryRoot = trigger.closest("[data-lightbox-gallery]");
@@ -1286,6 +1276,7 @@
       closeButton.focus();
     }
 
+    // Close the shared image viewer; the native dialog handles Escape as well.
     function closeLightbox() { if (dialog.open) dialog.close(); }
 
     triggers.forEach(function (trigger) {
@@ -1324,6 +1315,7 @@
   var PHONE_NUMBER = "0994 857 4035";
   var PHONE_COPY_CONFIRMATION = "Copied!";
 
+  // Copy the shared phone number, with a selection fallback for older browsers.
   async function copyPhoneNumber() {
     // Clipboard API (secure/permitted contexts), then legacy selection fallback.
     if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
@@ -1350,6 +1342,7 @@
     return copied;
   }
 
+  // Add the copy-phone control to a contact list without duplicating it.
   function addPhoneCopy(list, itemClass, buttonClass) {
     if (!list || list.querySelector("[data-copy-phone-number='" + PHONE_NUMBER + "']")) return;
 
@@ -1424,7 +1417,6 @@
     initTechnologyConveyor();
     initAchievementGalleryScroll();
     initContactBackgrounds(); // Contact-only GitHub -> Google -> LinkedIn rotation
-    initCvModal();
     initProjectsRedesign();
     initProjectDetailViews(); // replaces per-card dropdowns + reusable modal with dedicated views
     initLightbox();

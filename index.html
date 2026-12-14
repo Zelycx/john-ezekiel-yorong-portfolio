@@ -1,11 +1,12 @@
 <!-- =====================================================================
      DOCUMENT SETUP AND PAGE INFORMATION
-     This file holds the whole portfolio structure (plain HTML, no build step).
-     - styles.css  = all visual styling (colors, layout, responsive, effects)
-     - script.js   = ONE small feature: hero profile image switching
-       Everything else (About dropdowns, project "Show Details",
-       "Show Other Projects", skills hover/selection) is native HTML + CSS.
-     Keep every id / class / data-* exactly as-is; CSS and JS rely on them.
+     This file holds the portfolio content and reusable dialog markup.
+     - styles.css     = colors, layout, responsive styles, and effects
+     - script.js      = Hero profile image toggle and reveal
+     - sections.js    = achievement, skills, project, contact, and image features
+     - navigation.js  = switching between the main website sections
+     - motion.js      = section reveals and the Hero entrance
+     Keep IDs, classes, and data-* hooks in sync with the CSS and JavaScript.
      ===================================================================== -->
 <!DOCTYPE html>
 <html lang="en">
@@ -18,9 +19,9 @@
   <!-- Favicon: Rimuru icon (local). Not used as page decoration. -->
   <link rel="icon" href="Assets/Icons/rimuru.ico" type="image/x-icon" sizes="any">
   <link rel="stylesheet" href="styles.css">
-  <!-- Minimal, isolated script: hero profile image switching only. -->
+  <!-- Hero profile image toggle and pointer reveal. -->
   <script src="script.js" defer></script>
-  <!-- Focused Hero/About/Achievements/Skills interactions; no framework or dependency. -->
+<!-- Project, skill, achievement, contact-background, and lightbox features; no dependency. -->
   <script src="sections.js" defer></script>
   <!-- Cinematic loading introduction removed; existing Home renders directly. -->
   <!-- Restrained motion system (no library, no extra loop); respects prefers-reduced-motion. -->
@@ -36,15 +37,13 @@
 
   <!-- ===================== WEBSITE HEADER ===================== -->
 <!-- WEBSITE HEADER
-     Main navigation.
-     Edit the nav links here. Each link must point to an existing section ID (for example href="#about").
-     The nav-toggle button is for the mobile menu; its behavior is added later with JavaScript.
+     Edit the navigation links here. Each hash must match a main section ID.
+     navigation.js uses these links to switch sections and update browser history.
      Keep id="site-header" and id="site-nav". -->
   <header class="site-header" id="site-header">
     <div class="site-header__inner">
 
-      <!-- Mobile navigation toggle (behavior implemented later with JavaScript) -->
-      <!-- Primary navigation -->
+      <!-- Primary navigation links; navigation.js handles section changes. -->
       <nav class="site-nav" id="site-nav" aria-label="Primary">
         <ul class="site-nav__list">
           <li class="site-nav__item"><a class="site-nav__link" href="#home">Home</a></li>
@@ -69,17 +68,15 @@
      so it never appears to visitors. Copy a complete pattern, paste it
      in the right place, change only the text, image path, links, and ID.
 
-     Quick index:
-       A. Add a regular project   -> paste inside a category in OTHER PROJECTS
-       B. Add a featured project  -> paste in FEATURED grid id="projects-grid"
-       C. Add an achievement      -> paste inside id="achievements-timeline"
-       D. Add a skill             -> paste inside a category list
-       E. Change an image         -> edit the <img> src / alt / width / height
-       F. Update contact info     -> edit visible text AND its destination URL
-     Full examples are inside the relevant sections below.
+      Full examples are in the relevant sections below. Project category and
+      featured-card settings also live in sections.js. Background image paths
+      and responsive styles live in styles.css.
      ================================================================== -->
 
-    <!-- ===================== HERO SECTION ===================== -->
+    <!-- ==========================================
+         HOME SECTION
+         Hero introduction, profile image, CV links, and social links.
+    ========================================== -->
 <!-- HERO
      Clean single-column introduction: name, title, introduction, calls to action.
      Edit your name, title, intro, and CTA links in hero__content.
@@ -137,10 +134,8 @@
 
         <div class="hero__actions">
           <a class="button button--primary" href="#projects">Explore My Projects</a>
-          <!-- Check CV opens a native modal; no CV asset currently exists, so no download is offered. -->
-          <button type="button" class="button button--secondary" id="check-cv" aria-haspopup="dialog" aria-controls="cv-modal">
-            Check CV
-          </button>
+          <a class="button button--secondary" href="Assets/CV/John_Ezekiel_M_Yorong_CV.pdf" target="_blank" rel="noopener noreferrer">Check CV</a>
+          <a class="button button--secondary" href="Assets/CV/John_Ezekiel_M_Yorong_CV.pdf" download="John_Ezekiel_M_Yorong_CV.pdf">Download CV</a>
         </div>
 
         <!-- Existing contact/social destinations only; icons reuse current local assets. -->
@@ -171,25 +166,12 @@
         </ul>
       </div>
 
-      <!-- Native dialog: modal background is inert, Escape closes, and focus is restored on close. -->
-      <dialog class="cv-modal" id="cv-modal" aria-labelledby="cv-modal-title" aria-describedby="cv-modal-description">
-        <div class="cv-modal__panel">
-          <button type="button" class="cv-modal__close" id="cv-modal-close" aria-label="Close CV preview">×</button>
-          <p class="section__eyebrow">Curriculum Vitae</p>
-          <h2 class="cv-modal__title" id="cv-modal-title">CV preview</h2>
-          <p id="cv-modal-description">
-            No CV file is currently included in this project. No preview or download destination has been fabricated.
-          </p>
-          <div class="cv-modal__preview" aria-label="CV preview">
-            <p>Add an existing CV file to the project to enable CV display and a working Download CV button.</p>
-          </div>
-          <!-- No Download CV button is rendered because no actual CV asset exists. -->
-        </div>
-      </dialog>
-
     </section>
 
-    <!-- ===================== ABOUT SECTION ===================== -->
+    <!-- ==========================================
+         ABOUT SECTION
+         Biography, approach, expertise, statistics, and additional information.
+    ========================================== -->
 <!-- ABOUT ME
      Personal information: biography, education, interests, philosophy, career goals.
      Edit your name, bio, school, and goals inside about__grid. Keep id="about". -->
@@ -407,7 +389,10 @@
 
     </section>
 
-    <!-- ===================== FEATURED AI PROJECTS ===================== -->
+    <!-- ==========================================
+         PROJECTS SECTION
+         Featured projects and the expandable Other Projects collection.
+    ========================================== -->
 <!-- FEATURED AI & INTELLIGENT SYSTEMS
      Project filters and the three featured project cards.
      Project filters are buttons; keep data-action="filter-projects" and data-filter. Keep id="projects". -->
@@ -447,7 +432,8 @@
     </article>
          ============================================================== -->
 
-    <!-- ===================== FEATURED PROJECTS ===================== -->
+      <!-- FEATURED PROJECTS
+           The featured cards are selected by ID in sections.js. -->
       <header class="section__header">
         <p class="section__eyebrow">Projects</p>
         <h2 class="section__heading" id="projects-heading">Featured AI &amp; Intelligent Systems</h2>
@@ -604,7 +590,8 @@
 
       </div>
 
-    <!-- ===================== OTHER PROJECTS & SOFTWARE ENGINEERING ===================== -->
+      <!-- OTHER PROJECTS
+           Project cards are grouped by type; category filters use sections.js. -->
 <!-- OTHER PROJECTS & SOFTWARE ENGINEERING
      Additional projects grouped into subsections. Keep id="other-projects". -->
     <!-- PROJECT CARDS
@@ -1097,7 +1084,10 @@
       </section> <!-- Other Projects remains inside existing #projects main view -->
       </section> <!-- Close existing #projects section -->
 
-    <!-- ===================== SKILLS & TECHNOLOGIES ===================== -->
+    <!-- ==========================================
+         SKILLS SECTION
+         Technology lists are grouped into seven categories.
+    ========================================== -->
 <!-- SKILLS & TECHNOLOGIES
      Category filters and a list of known technologies.
      Add or remove skills as <li> items inside each skills-category. Keep data-action="filter-skills". Keep id="skills". -->
@@ -1247,7 +1237,10 @@
       </div>
 </section>
 
-    <!-- ===================== ACHIEVEMENTS & RECOGNITION ===================== -->
+    <!-- ==========================================
+         ACHIEVEMENTS SECTION
+         Competition, participation, and academic recognition entries.
+    ========================================== -->
 <!-- ACHIEVEMENTS & RECOGNITION
      Competition and academic entries in a timeline list.
      Each <li> wraps one <article class="achievement-card">. Copy one to add an achievement. Keep id="achievements". -->
@@ -1523,9 +1516,12 @@
       </div>
     </section>
 
-    <!-- ===================== CONTACT ===================== -->
+    <!-- ==========================================
+         CONTACT SECTION
+         Email action and verified profile links.
+    ========================================== -->
 <!-- CONTACT
-     Contact links and contact form. Keep id="contact". -->
+     Email action and contact links. Keep id="contact". -->
     <section class="contact section main-section" id="contact" aria-labelledby="contact-heading">
       <header class="section__header">
         <p class="section__eyebrow">Contact</p>
@@ -1578,7 +1574,7 @@
 
   </main>
 
-  <!-- Reusable editorial project detail; populated from existing cards, no duplicate project data. -->
+  <!-- Shared project detail view. sections.js fills it from the selected project card. -->
   <dialog class="project-overlay" id="project-overlay" aria-labelledby="project-overlay-title">
     <div class="project-overlay__panel">
       <button type="button" class="project-overlay__close" id="project-overlay-close" aria-label="Close project details">×</button>
@@ -1596,7 +1592,7 @@
     </div>
   </dialog>
 
-  <!-- Shared accessible lightbox for TESDA, achievement, and evidence images. -->
+  <!-- Shared accessible image viewer for evidence images with data-lightbox-trigger. -->
   <dialog class="lightbox" id="lightbox" aria-labelledby="lightbox-title" aria-describedby="lightbox-caption">
     <div class="lightbox__panel">
       <header class="lightbox__header">
@@ -1615,7 +1611,10 @@
     </div>
   </dialog>
 
-  <!-- ===================== SITE FOOTER ===================== -->
+  <!-- ==========================================
+       SITE FOOTER
+       Copyright and footer links.
+  ========================================== -->
 <!-- WEBSITE FOOTER
      Branding, quick links, social links, copyright, back-to-top. Keep id="site-footer". -->
   <footer class="site-footer" id="site-footer">
