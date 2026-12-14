@@ -1,0 +1,1432 @@
+/* =========================================================================
+   FOCUSED SECTION INTERACTIONS — sections.js
+
+   Vanilla JavaScript only. No dependencies, no extra animation loop, no
+   duplicate event listeners, and no changes to Hero profile toggling,
+   navigation, Projects, Contact, or the Earth/magic-circle loading scene.
+
+   ACHIEVEMENTS
+      - Keep the original achievement markup/content in HTML.
+      - Build a left chapter selector + right selected-achievement panel.
+      - Semantic buttons + W3C ARIA tabs keyboard behavior.
+      - First available achievement selected by default.
+      - Restrained CSS transition only; no invented content.
+
+   SKILLS
+      - Seven existing categories; no pie chart / percentages.
+      - W3C ARIA tab keyboard behavior; one panel at a time.
+      - Existing skill names remain the only skill data.
+
+   CV
+      - Native <dialog>; no fake CV. If no actual CV asset exists, no
+      Download CV button is rendered. Escape/focus behavior uses platform.
+   ========================================================================= */
+
+(function () {
+  "use strict";
+
+  /* ------------------------------ utilities ------------------------------ */
+
+  function ready(fn) {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", fn, { once: true });
+    } else {
+      fn();
+    }
+  }
+
+  function text(el) {
+    return el ? el.textContent.trim() : "";
+  }
+
+  /* Shared keyboard model for tab lists. Horizontal orientation is used on
+     desktop and mobile; Arrow keys wrap, Home/End jump. Selection activation
+     is automatic and focus stays on the selected tab. */
+  function handleTabKeydown(event, tabs, activate) {
+    var target = event.target && event.target.closest ? event.target.closest('[role="tab"]') : event.target;
+    var current = tabs.indexOf(target);
+    if (current < 0) return;
+
+    var next = current;
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (current + 1) % tabs.length;
+    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (current - 1 + tabs.length) % tabs.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = tabs.length - 1;
+    else return;
+
+    event.preventDefault();
+    activate(next, true);
+  }
+
+  /* Achievement trophy icons. Actual local `Assets/Icons` artwork; correct
+     placement only. `2nd Runner-Up` supported; no `3rd Runner-Up`;
+     no placement invented. No emoji/generated substitutes/original edits. */
+  function achievementTrophy(card) {
+    var placementNode = card.querySelector(".achievement-card__placement");
+    var placementText = (text(placementNode) || "").toLowerCase();
+    var hasClass = function (className) { return placementNode ? placementNode.classList.contains(className) : false; };
+
+    if (/\bchampion\b/.test(placementText) || hasClass("placement-badge--champion")) return { kind: "Champion", src: "Assets/Icons/violet.ico" }; // violet trophy
+    if (/\b1st runner-up\b/.test(placementText) || hasClass("placement-badge--first")) return { kind: "1st Runner-Up", src: "Assets/Icons/gold.ico" }; // gold trophy
+    if (/\b2nd runner-up\b/.test(placementText) || hasClass("placement-badge--second")) return { kind: "2nd Runner-Up", src: "Assets/Icons/silver.ico" }; // silver trophy
+    return null;
+  }
+
+  /* Image-backed game-style selection. Prefer each card's own evidence image;
+     otherwise use the documented related project/event asset. No unrelated image. */
+  var ACHIEVEMENT_CIEL_LOGO = "Assets/Project%20Images/Project%20Logos/ciel%20logo.png"; // #HACKLaguna selection card (also CIEL project thumbnail)
+  var ACHIEVEMENT_PAYPAL_LOGO_REQUESTED = "Assets/Project%20Images/Project%20Logos/paypal.logo.png"; // PayPal AI Hackathon achievement image (distinct from project thumbnail below)
+  var ACHIEVEMENT_PAYPAL_LOGO_FALLBACK = "Assets/Project%20Images/Project%20Logos/paypal%20logo.png"; // only PayPal asset present in workspace at audit time
+
+  function achievementSelectionImage(card, title) {
+    var normalizedTitle = String(title || "").toLowerCase();
+
+    // Explicit assignments take priority over the card's own evidence image.
+    if (normalizedTitle.indexOf("hacklaguna") !== -1) return ACHIEVEMENT_CIEL_LOGO;
+    if (normalizedTitle.indexOf("paypal") !== -1) return ACHIEVEMENT_PAYPAL_LOGO_REQUESTED;
+
+    var ownEvidence = card.querySelector(".achievement-card__media img");
+    if (ownEvidence) return ownEvidence.getAttribute("src") || "";
+
+    if (normalizedTitle.indexOf("firebase") !== -1) return "Assets/Project%20Images/Project%20Logos/overseer%20logo.png";
+    if (normalizedTitle.indexOf("sikaptala") !== -1) return "Assets/Project%20Images/Project%20Logos/sikaptala%20gamejam%20logo.jpg";
+    if (normalizedTitle.indexOf("explicit") !== -1) return "Assets/Project%20Images/Project%20Logos/explicit%20gamejam%20logo.jpg";
+    if (normalizedTitle.indexOf("academic") !== -1) return "Assets/Project%20Images/Project%20Logos/academics%20logo.jpg";
+    if (normalizedTitle.indexOf("tesda") !== -1 || normalizedTitle.indexOf("nc ii") !== -1) return "Assets/Project%20Images/nc2.png";
+    return "Assets/Backgrounds/Background-Hero.jpeg";
+  }
+
+  /* --------------------- Achievements chapter selection ---------------------
+     The original cards are moved, not cloned. Existing images, evidence links,
+     placements, dates, and comments in source HTML are preserved. */
+  function initAchievementChapters() {
+    var container = document.getElementById("achievements-timeline");
+    if (!container) return;
+
+    var cards = Array.from(container.querySelectorAll(".achievement-card"));
+    if (!cards.length) return;
+
+    var layout = document.createElement("div");
+    layout.className = "chapter-layout";
+
+    var nav = document.createElement("nav");
+    nav.className = "chapter-selector";
+    nav.setAttribute("aria-label", "Achievement chapters");
+
+    var list = document.createElement("ol");
+    list.className = "chapter-selector__list";
+    list.setAttribute("role", "tablist");
+    list.setAttribute("aria-label", "Available achievements");
+    list.setAttribute("aria-orientation", "vertical");
+
+    var panels = document.createElement("div");
+    panels.className = "chapter-panels";
+
+    cards.forEach(function (card, index) {
+      var chapterNumber = String(index + 1).padStart(2, "0");
+      var tabId = "achievement-tab-" + (index + 1);
+      var panelId = "achievement-panel-" + (index + 1);
+      var titleNode = card.querySelector(".achievement-card__name");
+      var title = text(titleNode) || ("Achievement " + (index + 1));
+      var placement = text(card.querySelector(".achievement-card__placement")) || text(card.querySelector(".achievement-card__detail"));
+      var trophyInfo = achievementTrophy(card);
+
+      // The original <article class="achievement-card"> becomes the selected panel.
+      if (titleNode && trophyInfo && !titleNode.querySelector(".achievement-trophy")) {
+        var trophy = document.createElement("img");
+        trophy.className = "achievement-trophy achievement-trophy--" + (trophyInfo.kind === "Champion" ? "champion" : trophyInfo.kind === "1st Runner-Up" ? "first" : "second");
+        trophy.src = trophyInfo.src;
+        trophy.alt = trophyInfo.kind + " trophy";
+        trophy.width = 28;
+        trophy.height = 28;
+        trophy.decoding = "async";
+        titleNode.insertBefore(trophy, titleNode.firstChild); // rendered JS only; no source HTML addition
+      }
+
+      card.id = panelId;
+      card.classList.add("achievement-panel");
+      card.setAttribute("role", "tabpanel");
+      card.setAttribute("aria-labelledby", tabId);
+      card.tabIndex = 0;
+      card.hidden = index !== 0;
+      if (index === 0) card.classList.add("is-active");
+      panels.appendChild(card);
+
+      var item = document.createElement("li");
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "chapter-button chapter-button--image";
+      button.id = tabId;
+      var selectionImage = achievementSelectionImage(card, title);
+      button.dataset.achievementImage = selectionImage;
+      if (selectionImage) {
+        button.style.backgroundImage = 'linear-gradient(180deg, var(--chapter-overlay-top), var(--chapter-overlay-bottom)), url("' + selectionImage.replace(/"/g, "%22") + '")';
+        button.style.backgroundSize = "cover";
+        button.style.backgroundPosition = "center";
+        button.style.backgroundRepeat = "no-repeat";
+
+        // Requested `paypal.logo.png` was absent from the workspace at audit time.
+        // Probe it: if it is added later it is used exactly; otherwise fall back
+        // to the only existing PayPal asset so the card never shows a broken image.
+        if (selectionImage === ACHIEVEMENT_PAYPAL_LOGO_REQUESTED) {
+          var paypalProbe = new Image();
+          paypalProbe.onerror = function () {
+            button.style.backgroundImage = 'linear-gradient(180deg, var(--chapter-overlay-top), var(--chapter-overlay-bottom)), url("' + ACHIEVEMENT_PAYPAL_LOGO_FALLBACK + '")';
+            button.dataset.achievementImageFallback = ACHIEVEMENT_PAYPAL_LOGO_FALLBACK;
+          };
+          paypalProbe.src = selectionImage;
+        }
+      }
+      button.setAttribute("role", "tab");
+      button.setAttribute("aria-controls", panelId);
+      button.setAttribute("aria-selected", index === 0 ? "true" : "false");
+      button.tabIndex = index === 0 ? 0 : -1;
+      if (index === 0) button.classList.add("is-active");
+
+      var number = document.createElement("span");
+      number.className = "chapter-button__number";
+      number.setAttribute("aria-hidden", "true");
+      number.textContent = chapterNumber;
+
+      var copy = document.createElement("span");
+      copy.className = "chapter-button__copy";
+
+      var titleEl = document.createElement("span");
+      titleEl.className = "chapter-button__title";
+      titleEl.textContent = title;
+
+      copy.appendChild(titleEl);
+      if (placement) {
+        var placementEl = document.createElement("span");
+        placementEl.className = "chapter-button__placement";
+        placementEl.textContent = placement;
+        copy.appendChild(placementEl);
+      }
+
+      button.appendChild(number);
+      button.appendChild(copy);
+      item.appendChild(button);
+      list.appendChild(item);
+    });
+
+    nav.appendChild(list);
+    layout.appendChild(nav);
+    layout.appendChild(panels);
+    layout.id = container.id; // preserve existing hook on replacement root
+    layout.classList.add("achievements-groups", "achievements-timeline");
+    container.replaceWith(layout);
+
+    var tabs = Array.from(list.querySelectorAll('[role="tab"]'));
+
+    function activateChapter(index, moveFocus) {
+      tabs.forEach(function (tab, i) {
+        var selected = i === index;
+        tab.setAttribute("aria-selected", selected ? "true" : "false");
+        tab.tabIndex = selected ? 0 : -1;
+        tab.classList.toggle("is-active", selected);
+      });
+
+      Array.from(panels.querySelectorAll('[role="tabpanel"]')).forEach(function (panel, i) {
+        var selected = i === index;
+        panel.hidden = !selected;
+        panel.classList.toggle("is-active", selected);
+      });
+
+      if (moveFocus) tabs[index].focus();
+    }
+
+    list.addEventListener("click", function (event) {
+      var tab = event.target.closest ? event.target.closest('[role="tab"]') : null;
+      if (!tab || !list.contains(tab)) return;
+      activateChapter(tabs.indexOf(tab), false);
+    });
+
+    list.addEventListener("keydown", function (event) {
+      handleTabKeydown(event, tabs, activateChapter);
+    });
+
+    activateChapter(0, false);
+  }
+
+  /* Add requested existing technology entries without duplicate rendered skills.
+     Source HTML untouched. Insert icon skills first; text-only entries stay last.
+     Images are reused from `Assets/Skills Icon`, not copied or generated. */
+  function addSkill(card, name, iconFile) {
+    if (!card) return;
+    var list = card.querySelector(".skills-list");
+    if (!list) return;
+    var names = Array.from(list.querySelectorAll(".skills-list__name"));
+    for (var i = 0; i < names.length; i++) {
+      if (names[i].textContent.trim().toLowerCase() === name.toLowerCase()) return; // no duplicates
+    }
+
+    var item = document.createElement("li");
+    item.className = iconFile ? "skills-list__item skill-card skill-card--icon" : "skills-list__item skill-card skill-card--text";
+    if (iconFile) {
+      var image = document.createElement("img");
+      image.className = "skill-card__icon";
+      image.src = "Assets/Skills%20Icon/" + iconFile;
+      image.alt = name;
+      image.width = 64;
+      image.height = 64;
+      image.loading = "lazy";
+      image.decoding = "async";
+      item.appendChild(image);
+    }
+    var label = document.createElement("span");
+    label.className = "skills-list__name";
+    label.textContent = name;
+    item.appendChild(label);
+
+    if (iconFile) {
+      var firstTextOnly = Array.from(list.querySelectorAll(".skill-card--text"))[0];
+      list.insertBefore(item, firstTextOnly || null); // icon-based first; text-only last
+    } else {
+      list.appendChild(item); // append after icons + existing text-only; no reordering existing entries
+    }
+  }
+
+  function upgradeExistingSkill(name, iconFile, panel) {
+    var lists = panel ? [panel.querySelector(".skills-list")] : [];
+    lists.forEach(function (list) {
+      if (!list) return;
+      Array.from(list.querySelectorAll(".skill-card")).forEach(function (item) {
+        var label = item.querySelector(".skills-list__name");
+        if (!label || label.textContent.trim().toLowerCase() !== name.toLowerCase()) return;
+        if (!item.querySelector("img")) {
+          var image = document.createElement("img");
+          image.className = "skill-card__icon";
+          image.src = "Assets/Skills%20Icon/" + iconFile;
+          image.alt = name;
+          image.width = 64;
+          image.height = 64;
+          image.loading = "lazy";
+          image.decoding = "async";
+          item.insertBefore(image, item.firstChild); // no placeholder; replace text-only with real icon
+        }
+        item.classList.remove("skill-card--text");
+        item.classList.add("skill-card--icon");
+      });
+      // Keep all text-only entries after icon-based entries, preserving relative order.
+      Array.from(list.querySelectorAll(".skill-card--text")).forEach(function (item) { list.appendChild(item); });
+    });
+  }
+
+  /* Technology conveyor: reuse the SAME actual local icon assets used by Skills.
+     Source HTML remains progressive fallback; JS renders icons only, never names.
+     Two identical groups create seamless looping; second group is aria-hidden.
+     Unmatched/no-icon skills stay in Skills as text-only; no placeholders. */
+  function initTechnologyConveyor() {
+    var track = document.querySelector(".technology-conveyor__track");
+    if (!track) return;
+
+    var icons = [];
+    var seen = {};
+    Array.from(document.querySelectorAll("#skills .skill-card--icon img")).forEach(function (img) {
+      var src = img.getAttribute("src");
+      if (!src || seen[src]) return; // same image reused by related skills needs no duplicate conveyor logo
+      seen[src] = true;
+      icons.push({ src: src, alt: img.getAttribute("alt") || "" });
+    });
+    if (!icons.length) return; // missing icons hidden safely; no invented artwork
+
+    function renderGroup(ariaHidden) {
+      var group = document.createElement("div");
+      group.className = "technology-conveyor__group";
+      if (ariaHidden) group.setAttribute("aria-hidden", "true");
+      icons.forEach(function (icon) {
+        var image = document.createElement("img");
+        image.className = "technology-conveyor__icon";
+        image.src = icon.src;
+        image.alt = icon.alt;
+        image.width = 48;
+        image.height = 48;
+        image.decoding = "async";
+        group.appendChild(image);
+      });
+      return group;
+    }
+
+    track.replaceChildren(renderGroup(false), renderGroup(true));
+  }
+
+  /* --------------------------- Skills category tabs --------------------------- */
+  function initSkillsTabs() {
+    var tablist = document.querySelector(".skills-filters");
+    if (!tablist) return;
+
+    var tabs = Array.from(tablist.querySelectorAll('[data-action="filter-skills"]'));
+    if (!tabs.length) return;
+
+    tablist.setAttribute("role", "tablist");
+    tablist.setAttribute("aria-label", "Skill categories");
+    tablist.setAttribute("aria-orientation", "horizontal");
+
+    tabs.forEach(function (tab, index) {
+      var panelId = tab.getAttribute("aria-controls") || ("skills-panel-" + (index + 1));
+      var panel = document.getElementById(panelId);
+      if (!tab.id) tab.id = "skills-tab-" + (index + 1);
+
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-controls", panelId);
+      tab.setAttribute("aria-selected", index === 0 ? "true" : "false");
+      tab.setAttribute("aria-pressed", index === 0 ? "true" : "false"); // legacy hook retained
+      tab.tabIndex = index === 0 ? 0 : -1;
+      tab.classList.toggle("is-active", index === 0);
+
+      if (panel) {
+        panel.setAttribute("role", "tabpanel");
+        panel.setAttribute("aria-labelledby", tab.id);
+        panel.tabIndex = 0;
+        panel.hidden = index !== 0;
+        panel.classList.toggle("is-active", index === 0);
+
+        // Existing technology names become individual professional cards; no ratings are added.
+        var list = panel.querySelector(".skills-list");
+        if (list) list.classList.add("skill-cards");
+        Array.from(panel.querySelectorAll(".skills-list__item")).forEach(function (item) {
+          item.classList.add("skill-card");
+        });
+      }
+    });
+
+    function activateSkill(index, moveFocus) {
+      tabs.forEach(function (tab, i) {
+        var selected = i === index;
+        tab.setAttribute("aria-selected", selected ? "true" : "false");
+        tab.setAttribute("aria-pressed", selected ? "true" : "false");
+        tab.tabIndex = selected ? 0 : -1;
+        tab.classList.toggle("is-active", selected);
+
+        var panel = document.getElementById(tab.getAttribute("aria-controls"));
+        if (panel) {
+          panel.hidden = !selected;
+          panel.classList.toggle("is-active", selected);
+        }
+      });
+      if (moveFocus) tabs[index].focus();
+    }
+
+    tablist.addEventListener("click", function (event) {
+      var tab = event.target.closest ? event.target.closest('[role="tab"]') : null;
+      if (!tab || !tablist.contains(tab)) return;
+      activateSkill(tabs.indexOf(tab), false);
+    });
+
+    tablist.addEventListener("keydown", function (event) {
+      handleTabKeydown(event, tabs, activateSkill);
+    });
+
+    activateSkill(0, false);
+  }
+
+  /* ------------------------------- CV preview -------------------------------
+     Native modal dialog. Background is inert while open. Escape is handled by
+     the platform. Focus is restored to Check CV on close. No CV is fabricated. */
+  function initCvModal() {
+    var openButton = document.getElementById("check-cv");
+    var dialog = document.getElementById("cv-modal");
+    var closeButton = document.getElementById("cv-modal-close");
+    if (!openButton || !dialog) return;
+
+    var lastFocus = null;
+
+    openButton.addEventListener("click", function () {
+      lastFocus = openButton; // deterministic focus restoration, including programmatic open
+      if (typeof dialog.showModal === "function") dialog.showModal();
+      else dialog.setAttribute("open", "");
+      var close = dialog.querySelector("button");
+      if (close) close.focus();
+    });
+
+    if (closeButton) closeButton.addEventListener("click", function () { dialog.close(); });
+
+    dialog.addEventListener("close", function () {
+      if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
+    });
+
+    // Backdrop click is optional; it does not replace Escape or Close.
+    dialog.addEventListener("click", function (event) {
+      if (event.target === dialog) dialog.close();
+    });
+
+    // Explicit Escape handling complements native dialog cancel behavior.
+    dialog.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape" && event.key !== "Esc") return;
+      event.preventDefault();
+      if (dialog.open) dialog.close();
+    });
+  }
+
+  /* ----------------- Featured selection + Other Projects filters -----------------
+     Feature three existing achievement-backed projects. Relocate original DOM
+     nodes only; no project markup/data duplication. Remaining cards stay in
+     Other Projects. Category assignment uses documented project type/content.
+     Original filter buttons are reused; no new HTML. */
+  var PROJECT_LOGO_SOURCES = {
+    "project-ciel-your-safe-space": "Assets/Project%20Images/Project%20Logos/ciel%20logo.png",
+    "project-overseer": "Assets/Project%20Images/Project%20Logos/overseer%20logo.png",
+    "project-paypal-finance-assistant": "Assets/Project%20Images/Project%20Logos/paypal%20logo.png",
+    "project-queenbee": "Assets/Project%20Images/Project%20Logos/queenbee%20logo.png",
+    "project-aninotsalin": "Assets/Project%20Images/Project%20Logos/aninotsalin%20logo.png",
+    "project-popcorn-chill": "Assets/Project%20Images/Project%20Logos/popcorn%20n%20chill%20logo.jpg",
+    "project-hollowheart": "Assets/Project%20Images/Project%20Logos/hollowheart%20logo.png",
+    "project-flashdark": "Assets/Project%20Images/Project%20Logos/flashdark.jpg",
+    "project-stay": "Assets/Project%20Images/Project%20Logos/stay%20logo.png",
+    "project-retail-shop-pos": "Assets/Project%20Images/Project%20Logos/retail%20shop%20pos%20logo.png",
+    "project-shopping-cart-system": "Assets/Project%20Images/Project%20Logos/terminal%20codes%20logo.jpg",
+    "project-esc-route": "Assets/Project%20Images/Project%20Logos/escroute%20logo.png",
+    "project-coffee-shop-ordering-system": "Assets/Project%20Images/Project%20Logos/terminal%20codes%20logo.jpg",
+    "project-library-management-system": "Assets/Project%20Images/Project%20Logos/terminal%20codes%20logo.jpg",
+    "project-laboratory-software-projects": "Assets/Project%20Images/Project%20Logos/terminal%20codes%20logo.jpg",
+    "project-moneymemoryai": "Assets/Project%20Images/Project%20Logos/moneymemoryai%20logo.png"
+  };
+
+  function applyProjectLogoThumbnail(card) {
+    var preview = card.querySelector(".project-card__preview");
+    if (!preview) return;
+
+    var originalImages = Array.from(preview.querySelectorAll("img"));
+    if (originalImages.length && !card.dataset.detailImageSources) {
+      card.dataset.detailImageSources = JSON.stringify(originalImages.map(function (image) {
+        return { src: image.getAttribute("src") || "", alt: image.getAttribute("alt") || "" };
+      }));
+    }
+
+    var previewImage = card.querySelector(".project-card__preview .project-card__image");
+    if (!previewImage) {
+      previewImage = document.createElement("div");
+      previewImage.className = "project-card__image";
+      preview.insertBefore(previewImage, preview.firstChild);
+    }
+
+    var image = previewImage.querySelector("img");
+    if (!image) {
+      image = document.createElement("img");
+      image.className = "project-card__img project-card__logo";
+      previewImage.appendChild(image);
+    }
+    image.classList.add("project-card__logo");
+    image.src = PROJECT_LOGO_SOURCES[card.id] || "Assets/Project%20Images/Project%20Logos/terminal%20codes%20logo.jpg"; // generic fallback only for projects with no dedicated logo file
+    image.alt = (text(card.querySelector(".project-card__title")) || "Project") + " logo";
+    image.loading = "lazy";
+    image.decoding = "async";
+  }
+
+  function initProjectsRedesign() {
+    var pruneProjectCardImages = function (card) {
+      var previewImage = card.querySelector(".project-card__preview .project-card__image");
+      if (!previewImage) return;
+      var cardImages = Array.from(previewImage.querySelectorAll("img"));
+      // Gallery cards show zero or one image. Detail dialog image is outside
+      // `.project-card__preview`, so original project detail content remains intact.
+      cardImages.slice(1).forEach(function (extraImage) { extraImage.remove(); });
+      if (!previewImage.querySelector("img")) previewImage.remove(); // never leave empty image box
+    };
+    var projectsGrid = document.getElementById("projects-grid");
+    var otherProjects = document.getElementById("other-projects");
+    if (!projectsGrid || !otherProjects) return;
+
+    // Corrected Featured heading + accurate subtitle; no content redesign.
+    var projectsHeader = document.querySelector("#projects > header");
+    var projectsHeading = projectsHeader ? projectsHeader.querySelector("h2") : null;
+    var projectsIntro = projectsHeader ? projectsHeader.querySelector(".section__intro") : null;
+    if (projectsHeading) projectsHeading.textContent = "Featured Projects";
+    if (projectsIntro) projectsIntro.textContent = "A selection of my strongest projects, highlighting my work, skills, and achievements.";
+
+    Array.from(document.querySelectorAll("#projects .project-card")).forEach(function (card) {
+      applyProjectLogoThumbnail(card);
+      pruneProjectCardImages(card);
+    });
+
+    // Achievement-backed: CIEL 1st Runner-Up; QueenBee 1st Runner-Up;
+    // ESC Route 2nd Runner-Up. No unsupported awards are inferred for others.
+    var FEATURED_PROJECT_IDS = [
+      "project-ciel-your-safe-space",
+      "project-queenbee",
+      "project-esc-route"
+    ];
+
+    var OTHER_PROJECT_CATEGORIES = {
+      "project-ciel-your-safe-space": ["ai-applications", "mobile-development"],
+      "project-overseer": ["agentic-ai", "ai-applications", "web-development", "mobile-development"],
+      "project-paypal-finance-assistant": ["ai-applications", "mobile-development"],
+      "project-queenbee": ["web-development"],
+      "project-aninotsalin": ["web-development"],
+      "project-popcorn-chill": ["web-development"],
+      "project-hollowheart": [],
+      "project-flashdark": [],
+      "project-stay": [],
+      "project-retail-shop-pos": [],
+      "project-shopping-cart-system": [],
+      "project-esc-route": [], // no listed target category matching actual type
+      "project-coffee-shop-ordering-system": [],
+      "project-library-management-system": [],
+      "project-laboratory-software-projects": [],
+      "project-moneymemoryai": ["ai-applications", "mobile-development"]
+    };
+
+    // Save original Other Projects locations for non-featured currently featured cards.
+    function originalOtherGrid(cardId) {
+      if (cardId === "project-overseer" || cardId === "project-paypal-finance-assistant") {
+        var mobile = document.getElementById("subsection-mobile");
+        return mobile ? mobile.querySelector(".other-projects__grid") : null;
+      }
+      return null;
+    }
+
+    var currentlyFeatured = Array.from(projectsGrid.querySelectorAll(".project-card"));
+    var selectedCards = [];
+
+    FEATURED_PROJECT_IDS.forEach(function (id) {
+      var card = document.getElementById(id);
+      if (card) selectedCards.push(card);
+    });
+
+    // Remove non-featured cards currently in Featured, returning to Other Projects.
+    currentlyFeatured.forEach(function (card) {
+      if (FEATURED_PROJECT_IDS.indexOf(card.id) !== -1) return;
+      var destination = originalOtherGrid(card.id) || otherProjects.querySelector(".other-projects__grid") || projectsGrid;
+      if (destination === projectsGrid) return;
+      destination.appendChild(card);
+      card.classList.remove("project-card--featured");
+      card.classList.add("project-card--compact");
+    });
+
+    // Preserve requested order; exactly the three existing projects occupy Featured.
+    selectedCards.forEach(function (card) {
+      projectsGrid.appendChild(card);
+      card.classList.remove("project-card--compact");
+      card.classList.add("project-card--featured"); // retain existing accent class but CSS equalizes dimensions
+      card.classList.remove("project-card--featured-solo");
+    });
+
+    // Featured entries are not duplicated in Other Projects.
+    // Assign only supported existing-category mappings.
+    Array.from(otherProjects.querySelectorAll(".project-card")).forEach(function (card) {
+      card.dataset.categories = (OTHER_PROJECT_CATEGORIES[card.id] || []).join(" ");
+    });
+
+    var filters = document.querySelector("#projects .project-filters");
+    if (!filters) return;
+
+    /* Category navigation belongs exclusively inside expanded Other Projects,
+       above its original project cards; Featured remains independent. */
+    var otherDetails = otherProjects.querySelector(".other-projects__details") || otherProjects;
+    var firstProjectSubsection = otherDetails.querySelector(".project-subsection");
+    var firstOtherGroup = otherDetails.querySelector(".other-projects__grid");
+    var insertionPoint = firstProjectSubsection || firstOtherGroup || null;
+    filters.setAttribute("role", "tablist");
+    filters.setAttribute("aria-label", "Other Projects categories");
+    otherDetails.insertBefore(filters, insertionPoint);
+
+    var filterButtons = Array.from(filters.querySelectorAll('[data-action="filter-projects"], .filter-button'));
+    var otherCards = Array.from(otherProjects.querySelectorAll(".project-card"));
+    var activeFilter = "all";
+
+    function applyProjectFilter(filter) {
+      activeFilter = filter || "all";
+      otherCards.forEach(function (card) {
+        var categories = (card.dataset.categories || "").split(/\s+/).filter(Boolean);
+        var show = activeFilter === "all" || categories.indexOf(activeFilter) !== -1;
+        card.hidden = !show;
+        if (show) card.classList.add("is-category-visible"); else card.classList.remove("is-category-visible");
+      });
+
+      // Hide empty original subsections while preserving their contents/state.
+      Array.from(otherProjects.querySelectorAll(".project-subsection")).forEach(function (group) {
+        var visible = Array.from(group.querySelectorAll(".project-card")).some(function (card) { return !card.hidden; });
+        group.hidden = !visible;
+      });
+
+      filterButtons.forEach(function (button) {
+        var active = (button.getAttribute("data-filter") || "all") === activeFilter;
+        button.setAttribute("aria-pressed", active ? "true" : "false");
+        button.setAttribute("aria-selected", active ? "true" : "false");
+        button.tabIndex = active ? 0 : -1;
+        button.classList.toggle("is-active", active);
+      });
+    }
+
+    filterButtons.forEach(function (button) {
+      button.addEventListener("click", function (event) {
+        event.preventDefault(); // no URL hash or section change
+        applyProjectFilter(button.getAttribute("data-filter") || "all");
+      });
+    });
+
+    filters.addEventListener("keydown", function (event) {
+      handleTabKeydown(event, filterButtons, function (index, moveFocus) {
+        var button = filterButtons[index];
+        applyProjectFilter(button.getAttribute("data-filter") || "all");
+        if (moveFocus) button.focus();
+      });
+    });
+
+    applyProjectFilter("all");
+  }
+
+  /* ---------------- Dedicated project views (reuses existing markup) ----------------
+     Featured + Other Projects share ONE existing project-overlay element, converted
+     from modal/dialog to a normal dedicated view; original card bodies stay intact
+     in hidden Other Projects/Featured DOM. No dropdown. No new HTML in source.
+     One click + keyboard handler per card; no duplicate detail rendering. */
+  function initProjectDetailViews() {
+    var view = document.getElementById("project-overlay");
+    var projectsGrid = document.getElementById("projects-grid");
+    var otherProjects = document.getElementById("other-projects");
+    var projectsSection = document.getElementById("projects");
+    if (!view || !projectsGrid || !otherProjects || !projectsSection || !document.querySelector(".project-card")) return;
+
+    // Convert existing native `<dialog>` to a normal dedicated `<div>`; no markup added.
+    if (view.tagName === "DIALOG") {
+      var replacement = document.createElement("div");
+      replacement.id = view.id;
+      replacement.className = view.className;
+      replacement.setAttribute("aria-labelledby", view.getAttribute("aria-labelledby") || "project-overlay-title");
+      replacement.hidden = true;
+      var originalChildren = Array.from(view.childNodes);
+      view.replaceWith(replacement); // keep original shared detail structure, not cloned project data
+      originalChildren.forEach(function (child) { replacement.appendChild(child); }); // `<dialog>` -> `<div>` keeps existing children
+      view = replacement;
+    }
+    view.hidden = true;
+    view.removeAttribute("open");
+    view.setAttribute("role", "region");
+    // Details live INSIDE the existing #projects section (not a global view):
+    // the converted element is moved into the section once, so it inherits
+    // the Projects background and is hidden whenever another section shows.
+    if (view.parentElement !== projectsSection) projectsSection.appendChild(view);
+
+    var closeButton = document.getElementById("project-overlay-close");
+    var titleEl = document.getElementById("project-overlay-title");
+    var descriptionEl = document.getElementById("project-overlay-description");
+    var categoryEl = document.getElementById("project-overlay-category");
+    var bodyEl = document.getElementById("project-overlay-body");
+    var mediaEl = document.getElementById("project-overlay-media");
+    var imageEl = document.getElementById("project-overlay-image");
+    if (!closeButton || !titleEl || !descriptionEl || !categoryEl || !bodyEl || !mediaEl || !imageEl) return;
+
+    closeButton.textContent = "← Back to Projects";
+    closeButton.setAttribute("aria-label", "Back to Projects");
+    var overlayContent = view.querySelector(".project-overlay__content");
+    if (overlayContent) overlayContent.insertBefore(closeButton, categoryEl); // above kicker + project title; no project Details event on Back
+    // Full-screen showcase flow: Back -> kicker -> title -> summary -> media
+    // -> body sections, all in one full-width column (no split halves).
+    if (overlayContent && mediaEl.parentElement !== overlayContent) overlayContent.insertBefore(mediaEl, bodyEl);
+
+    var projects = Array.from(document.querySelectorAll("#projects-grid .project-card, #other-projects .project-card"));
+    var originalOrigin = null;
+    var originalCollection = "featured";
+    var originalProjectsGridHidden = false;
+    var originalOtherProjectsHidden = false;
+    var originalHeaderHidden = false;
+    var originalScrollX = 0;
+    var originalScrollY = 0;
+    var previouslyFocused = null;
+    function titleOf(card) {
+      var title = card.querySelector(".project-card__title");
+      return title ? title.textContent.trim() : "Project";
+    }
+
+    /* Convert existing per-card dropdown toggles into clearly visible Details
+       buttons. The original body stays preserved; nothing is cloned in source. */
+    projects.forEach(function (card) {
+      var originalDetails = card.querySelector(".project-card__details");
+      var trigger = document.createElement("button");
+      trigger.type = "button";
+      trigger.className = "project-card__toggle project-details-button";
+      trigger.textContent = "Details";
+      trigger.setAttribute("aria-controls", view.id);
+      trigger.setAttribute("aria-label", "Details for " + titleOf(card));
+
+      if (originalDetails) {
+        originalDetails.hidden = true; // never render per-card dropdown
+        originalDetails.removeAttribute("open");
+        var originalSummary = originalDetails.querySelector(".project-card__toggle");
+        if (originalSummary) originalSummary.remove(); // replace existing summary with real button
+        card.insertBefore(trigger, originalDetails); // Details lives inside card, not hidden `<details>`
+      } else {
+        card.appendChild(trigger); // JS-only conversion; no source HTML change
+      }
+
+      // Keep card body source available for render; hide original summary/dropdown.
+      var originalBody = originalDetails ? originalDetails.querySelector(".project-card__body") : card.querySelector(".project-card__body");
+      if (originalBody) originalBody.hidden = true;
+
+      trigger.addEventListener("click", function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        showProject(card);
+      });
+    });
+
+    function renderProject(card) {
+      titleEl.textContent = titleOf(card);
+      var description = card.querySelector(".project-card__description");
+      descriptionEl.textContent = description ? description.textContent.trim() : "";
+      categoryEl.textContent = "Project details"; // small kicker; category rendered below
+      var originalBody = card.querySelector(".project-card__body");
+      var clonedBody = originalBody ? originalBody.cloneNode(true) : document.createElement("div");
+
+      var detailSources = [];
+      try { detailSources = JSON.parse(card.dataset.detailImageSources || "[]"); } catch (e) { detailSources = []; }
+      var sourceImage = detailSources[0] || card.querySelector(".project-card__preview img");
+      var src = sourceImage ? (sourceImage.src || sourceImage.getAttribute("src") || "") : "";
+      if (src) {
+        imageEl.setAttribute("src", src);
+        imageEl.setAttribute("alt", sourceImage.alt || sourceImage.getAttribute("alt") || titleOf(card));
+        mediaEl.hidden = false;
+      } else {
+        imageEl.removeAttribute("src");
+        imageEl.setAttribute("alt", "");
+        mediaEl.hidden = true; // restrained text-first; no placeholder
+      }
+
+      bodyEl.replaceChildren();
+
+      function appendSection(title, nodes) {
+        nodes = nodes.filter(function (node) { return node; });
+        if (!nodes.length) return; // optional section omitted; no empty placeholders
+        var section = document.createElement("section");
+        section.className = "project-detail-section";
+        var heading = document.createElement("h3");
+        heading.className = "project-detail-section__title";
+        heading.textContent = title;
+        section.appendChild(heading);
+        nodes.forEach(function (node) { section.appendChild(node); });
+        bodyEl.appendChild(section);
+      }
+
+      function cloneNode(source, className) {
+        var copy = source.cloneNode(true);
+        if (className) copy.className = className;
+        return copy;
+      }
+
+      function clonedParagraph(source, className) {
+        var p = document.createElement("p");
+        p.className = className || "project-detail-copy";
+        while (source.firstChild) p.appendChild(source.firstChild); // move original inline content, no invented content
+        return p;
+      }
+
+      // OVERVIEW: original category + FULL description, plus existing status.
+      var overview = [];
+      var clonedCategory = clonedBody.querySelector(".project-card__category");
+      if (clonedCategory) {
+        var categoryText = clonedCategory.textContent.trim();
+        clonedCategory.remove();
+        if (categoryText) {
+          var categoryLine = document.createElement("p");
+          categoryLine.className = "project-detail-category";
+          categoryLine.textContent = categoryText;
+          overview.push(categoryLine);
+        }
+      }
+      if (description) {
+        var fullDescription = document.createElement("p");
+        fullDescription.className = "project-detail-copy project-detail-copy--full";
+        fullDescription.innerHTML = description.innerHTML; // original full description, not truncated
+        overview.push(fullDescription);
+      }
+      appendSection("Overview", overview);
+
+      var statusNodes = Array.from(clonedBody.querySelectorAll(".project-card__status")).map(function (source) {
+        return clonedParagraph(source, "project-detail-copy"); // cloned original status; `.project-card__label` inside remains
+      });
+      // `clonedParagraph` moves children; cloned source is disposable. Original card untouched.
+      appendSection("Project Status", statusNodes);
+
+      // TECHNOLOGIES: actual `.project-card__tags`, compact chips, no invented skills.
+      var tags = clonedBody.querySelector(".project-card__tags");
+      if (tags && tags.children.length) {
+        var chips = document.createElement("div");
+        chips.className = "project-detail-chips";
+        Array.from(tags.children).forEach(function (source) {
+          var chip = document.createElement("span");
+          chip.className = "project-detail-chip";
+          chip.innerHTML = source.innerHTML; // existing tag content only
+          chips.appendChild(chip);
+        });
+        appendSection("Technologies Used", [chips]);
+      }
+
+      // FEATURES + FUNCTIONALITY: all existing `.project-card__features` lists.
+      var featureSources = Array.from(clonedBody.querySelectorAll(".project-card__features"));
+      var featureNodes = featureSources.map(function (source) {
+        var out = source.cloneNode(true);
+        out.className = "project-detail-list project-detail-list--features";
+        Array.from(out.children).forEach(function (item) { item.className = "project-detail-list__item"; });
+        return out;
+      });
+      appendSection("Features and Functionality", featureNodes);
+
+      // CONTRIBUTION + ACHIEVEMENTS + OTHER CONTEXT + LINKS. Only render source content.
+      var contextSources = Array.from(clonedBody.querySelectorAll(".project-card__context"));
+      var contextNodes = contextSources.map(function (source) { return clonedParagraph(source, "project-detail-copy"); });
+      // Can't reliably split verbatim mixed context into invented subtypes. Keep it complete
+      // under Achievements and Recognition; documented contribution remains verbatim too.
+      var contributionNodes = contextNodes.filter(function (node) { return /\bRole:|\bContribution:|\bResponsibilities:|\bTeam Lead\b|\bSolo development\b/i.test(node.textContent); });
+      var achievementNodes = contextNodes.filter(function (node) { return contributionNodes.indexOf(node) === -1; });
+      // Some context contains both; don't hide anything: include shared mixed nodes in Achievements.
+      appendSection("My Contribution", contributionNodes);
+      appendSection("Achievements and Recognition", achievementNodes);
+
+      var evidenceSources = Array.from(clonedBody.querySelectorAll(".project-card__evidence"));
+      var actionSources = Array.from(clonedBody.querySelectorAll(".project-card__actions a, a.project-card__link"));
+      var linkSources = [];
+      evidenceSources.concat(actionSources).forEach(function (source) { linkSources.push(source); });
+      // `.project-card__evidence` is often `<p>` wrapping `<a>`, not `<a>`.
+      evidenceSources.forEach(function (source) {
+        if (source.tagName === "A") return;
+        Array.from(source.querySelectorAll("a")).forEach(function (link) { linkSources.push(link); });
+      });
+      var actionAnchors = Array.from(clonedBody.querySelectorAll(".project-card__actions a"));
+      linkSources = linkSources.concat(actionAnchors);
+
+      var seenLinks = {};
+      var linkNodes = [];
+      linkSources.forEach(function (source) {
+        var key = (source.getAttribute("href") || "") + "|" + source.textContent.trim();
+        if (key === "|" || seenLinks[key]) return; // existing links only; no invented links
+        seenLinks[key] = true;
+        var row = document.createElement("p");
+        row.className = "project-detail-link-row";
+        row.appendChild(source.cloneNode(true)); // preserve actual cloned anchor + label + href + target/rel
+        linkNodes.push(row);
+      });
+      appendSection("Project Links", linkNodes);
+
+      // Project Images + Evidence. Card thumbnail is shown large above. Additional
+      // images are rendered ONLY if genuinely present in original project body or
+      // captured original preview evidence. No logo is substituted for evidence.
+      var bodyImageSources = originalBody ? Array.from(originalBody.querySelectorAll("img")) : [];
+      var gallerySources = [];
+      detailSources.forEach(function (source) { gallerySources.push(source); });
+      bodyImageSources.forEach(function (source) { gallerySources.push({ src: source.getAttribute("src") || "", alt: source.getAttribute("alt") || "" }); });
+      var uniqueGallerySources = [];
+      var seenGallerySources = {};
+      gallerySources.forEach(function (source) {
+        var key = source.src || "";
+        if (!key || seenGallerySources[key]) return;
+        seenGallerySources[key] = true;
+        uniqueGallerySources.push(source);
+      });
+      if (uniqueGallerySources.length) {
+        var gallery = document.createElement("div");
+        gallery.className = "project-detail-gallery";
+        uniqueGallerySources.forEach(function (source) {
+          var figure = document.createElement("figure");
+          var img = document.createElement("img");
+          img.src = source.src;
+          img.alt = source.alt || titleOf(card);
+          img.loading = "lazy";
+          img.decoding = "async";
+          figure.appendChild(img);
+          gallery.appendChild(figure);
+        });
+        appendSection("Project Images and Evidence", [gallery]);
+      }
+    }
+
+    function showProject(card) {
+      previouslyFocused = document.activeElement;
+      originalOrigin = card;
+      originalCollection = projectsGrid.contains(card) ? "featured" : "other";
+      originalScrollX = window.scrollX || window.pageXOffset || 0;
+      originalScrollY = window.scrollY || window.pageYOffset || 0;
+      renderProject(card);
+
+      // Save current listing state; restore it exactly on Back to Projects.
+      originalProjectsGridHidden = projectsGrid.hidden;
+      originalOtherProjectsHidden = otherProjects.hidden;
+      var projectsHeader = projectsSection.querySelector("header");
+      originalHeaderHidden = projectsHeader ? projectsHeader.hidden : false;
+
+      // Replace listing with ONLY this project's dedicated view; no dropdown.
+      projectsGrid.hidden = true;
+      otherProjects.hidden = true;
+      if (projectsHeader) projectsHeader.hidden = true;
+      view.hidden = false;
+      view.classList.remove("is-view-active");
+      void view.offsetWidth;
+      view.classList.add("is-view-active");
+      window.scrollTo(0, 0); // dedicated view starts at top; URL hash unchanged
+      closeButton.focus();
+    }
+
+    function closeProject() {
+      view.hidden = true;
+      view.classList.remove("is-view-active");
+      projectsGrid.hidden = originalProjectsGridHidden;
+      otherProjects.hidden = originalOtherProjectsHidden;
+      var projectsHeader = projectsSection.querySelector("header");
+      if (projectsHeader) projectsHeader.hidden = originalHeaderHidden;
+      var returnTrigger = originalOrigin ? originalOrigin.querySelector(".project-card__toggle.project-details-button") : null;
+      var scrollRestore = { left: originalScrollX, top: originalScrollY, behavior: "auto" };
+      if (typeof window.scrollTo === "function") window.scrollTo(scrollRestore); // restore previous listing position
+      if (returnTrigger) returnTrigger.focus({ preventScroll: true }); else if (previouslyFocused && previouslyFocused.focus) previouslyFocused.focus();
+      originalOrigin = null;
+    }
+
+    closeButton.addEventListener("click", closeProject);
+    view.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape" && event.key !== "Esc") return;
+      event.preventDefault();
+      closeProject();
+    });
+
+    // Navigating to another portfolio section while details are open closes
+    // the showcase silently (listing state restored, no scroll/focus fight);
+    // returning to Projects shows the listing, never stale details. The view
+    // already cannot paint over other sections because it lives inside the
+    // hidden #projects section.
+    function suspendProjectForNavigation() {
+      if (view.hidden) return;
+      view.hidden = true;
+      view.classList.remove("is-view-active");
+      projectsGrid.hidden = originalProjectsGridHidden;
+      otherProjects.hidden = originalOtherProjectsHidden;
+      var projectsHeader = projectsSection.querySelector("header");
+      if (projectsHeader) projectsHeader.hidden = originalHeaderHidden;
+      originalOrigin = null;
+    }
+    if (typeof MutationObserver === "function") {
+      new MutationObserver(function () {
+        if (projectsSection.hidden) suspendProjectForNavigation();
+      }).observe(projectsSection, { attributes: true, attributeFilter: ["hidden"] });
+    }
+  }
+
+  /* ---------------------- Projects editorial overlay ----------------------
+     ONE reusable native dialog; details are read/cloned from existing cards.
+     No project data duplication, invented content, whole-card link conflicts,
+     or nested `<a>` inside interactive trigger. Individual links remain intact. */
+  function initProjectsOverlay() {
+    var dialog = document.getElementById("project-overlay");
+    var closeButton = document.getElementById("project-overlay-close");
+    var titleEl = document.getElementById("project-overlay-title");
+    var descriptionEl = document.getElementById("project-overlay-description");
+    var categoryEl = document.getElementById("project-overlay-category");
+    var bodyEl = document.getElementById("project-overlay-body");
+    var mediaEl = document.getElementById("project-overlay-media");
+    var imageEl = document.getElementById("project-overlay-image");
+    var projects = Array.from(document.querySelectorAll("#projects-grid .project-card, #other-projects .project-card"));
+    if (!dialog || !closeButton || !titleEl || !descriptionEl || !categoryEl || !bodyEl || !mediaEl || !imageEl || !projects.length) return;
+
+    var previouslyFocused = null;
+    var savedRootOverflow = "";
+    var savedBodyOverflow = "";
+
+    function titleOf(card) {
+      var title = card.querySelector(".project-card__title");
+      return title ? title.textContent.trim() : "Project";
+    }
+
+    function showProject(card) {
+      previouslyFocused = document.activeElement;
+      titleEl.textContent = titleOf(card);
+      descriptionEl.textContent = (card.querySelector(".project-card__description") || {}).textContent ? card.querySelector(".project-card__description").textContent.trim() : "";
+      categoryEl.textContent = (card.querySelector(".project-card__category") || {}).textContent ? card.querySelector(".project-card__category").textContent.trim() : "";
+
+      var sourceImage = card.querySelector(".project-card__preview img");
+      var src = sourceImage ? sourceImage.getAttribute("src") : "";
+      if (src) {
+        imageEl.setAttribute("src", src);
+        imageEl.setAttribute("alt", sourceImage.getAttribute("alt") || titleOf(card));
+        mediaEl.hidden = false;
+      } else {
+        imageEl.removeAttribute("src");
+        imageEl.setAttribute("alt", "");
+        mediaEl.hidden = true; // restrained text-first; no placeholder
+      }
+
+      bodyEl.replaceChildren();
+      var originalBody = card.querySelector(".project-card__body");
+      if (originalBody) {
+        var clonedBody = originalBody.cloneNode(true);
+        var clonedCategory = clonedBody.querySelector(".project-card__category");
+        var clonedDescription = clonedBody.querySelector(".project-card__description");
+        if (clonedCategory) clonedCategory.remove();
+        if (clonedDescription) clonedDescription.remove(); // already shown in overview
+        while (clonedBody.firstChild) bodyEl.appendChild(clonedBody.firstChild);
+      }
+
+      savedRootOverflow = document.documentElement.style.overflow;
+      savedBodyOverflow = document.body.style.overflow;
+      document.documentElement.style.overflow = "hidden";
+      document.body.style.overflow = "hidden";
+      if (typeof dialog.showModal === "function") dialog.showModal();
+      else dialog.setAttribute("open", "");
+      closeButton.focus();
+    }
+
+    function closeProject() { if (dialog.open) dialog.close(); }
+
+    projects.forEach(function (card) {
+      var preview = card.querySelector(".project-card__preview");
+      if (!preview || preview.getAttribute("data-project-overlay-trigger") === "true") return;
+      preview.setAttribute("data-project-overlay-trigger", "true");
+      preview.setAttribute("role", "button");
+      preview.tabIndex = 0;
+      preview.setAttribute("aria-haspopup", "dialog");
+      preview.setAttribute("aria-controls", dialog.id);
+      preview.setAttribute("aria-label", "View details for " + titleOf(card));
+
+      preview.addEventListener("click", function (event) {
+        if (event.target.closest("a, button")) return;
+        showProject(card);
+      });
+      preview.addEventListener("keydown", function (event) {
+        if (event.target !== preview) return;
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        showProject(card);
+      });
+    });
+
+    closeButton.addEventListener("click", closeProject);
+    dialog.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape" && event.key !== "Esc") return;
+      event.preventDefault();
+      closeProject();
+    });
+    dialog.addEventListener("click", function (event) { if (event.target === dialog) closeProject(); });
+    dialog.addEventListener("close", function () {
+      document.documentElement.style.overflow = savedRootOverflow;
+      document.body.style.overflow = savedBodyOverflow;
+      if (previouslyFocused && typeof previouslyFocused.focus === "function") previouslyFocused.focus();
+    });
+  }
+
+  /* Horizontal achievement galleries: wheel converts to horizontal scroll and
+     pointer drag works when practical. Keyboard remains native via focusable
+     gallery items; an actual img drag threshold suppresses lightbox click. */
+  function initAchievementGalleryScroll() {
+    Array.from(document.querySelectorAll("#achievements .achievement-card__media")).forEach(function (gallery) {
+      if (gallery.dataset.galleryDragInit === "true") return;
+      gallery.dataset.galleryDragInit = "true";
+      gallery.tabIndex = 0;
+      gallery.setAttribute("aria-label", "Achievement evidence image gallery");
+
+      gallery.addEventListener("wheel", function (event) {
+        if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+        var maxScroll = gallery.scrollWidth - gallery.clientWidth;
+        if (maxScroll <= 0) return;
+        var nextScroll = gallery.scrollLeft + event.deltaY;
+        if (nextScroll < 0 || nextScroll > maxScroll) return;
+        event.preventDefault();
+        gallery.scrollLeft = nextScroll;
+      }, { passive: false });
+
+      var startX = 0;
+      var startScrollLeft = 0;
+      var dragging = false;
+      var moved = false;
+
+      gallery.addEventListener("pointerdown", function (event) {
+        if (event.pointerType !== "mouse" || event.button !== 0) return;
+        dragging = true;
+        moved = false;
+        startX = event.clientX;
+        startScrollLeft = gallery.scrollLeft;
+      });
+      gallery.addEventListener("pointermove", function (event) {
+        if (!dragging) return;
+        var delta = event.clientX - startX;
+        if (Math.abs(delta) > 4) {
+          moved = true;
+          gallery.classList.add("is-dragging");
+          gallery.scrollLeft = startScrollLeft - delta;
+        }
+      });
+      gallery.addEventListener("pointerup", function () {
+        dragging = false;
+        gallery.classList.remove("is-dragging");
+      });
+      gallery.addEventListener("pointercancel", function () {
+        dragging = false;
+        gallery.classList.remove("is-dragging");
+      });
+      gallery.addEventListener("click", function (event) {
+        if (!moved) return;
+        event.preventDefault();
+        event.stopPropagation();
+        moved = false;
+      }, true);
+    });
+  }
+
+  /* ---------------------- Contact rotating backgrounds ----------------------
+     Existing ContactBacgrounds images only, in exact order:
+     GitHub -> Google -> LinkedIn -> repeat. Two JS-created decorative layers
+     crossfade (1.2s) every 7s; layers never intercept input (CSS
+     pointer-events:none, aria-hidden). Ticks are skipped while the Contact
+     section is hidden by single-section navigation or the tab is hidden, so
+     rotation effectively pauses off-view. With prefers-reduced-motion or no
+     JS, the CSS fallback (GitHub) stays as one stable readable background.
+     Preloaded once via Image(); no repeated downloads. */
+  function initContactBackgrounds() {
+    var contact = document.getElementById("contact");
+    if (!contact) return;
+
+    // Per-theme scrim strength: GitHub art is near-black (light scrim),
+    // Google art is white (strong scrim), LinkedIn art is mid-blue.
+    var themes = [
+      { name: "github", src: "Assets/Backgrounds/ContactBacgrounds/Github.jpg", overlay: "linear-gradient(180deg, rgba(4,11,22,.42), rgba(4,11,22,.58))" },
+      { name: "google", src: "Assets/Backgrounds/ContactBacgrounds/Google.png", overlay: "linear-gradient(180deg, rgba(4,11,22,.80), rgba(4,11,22,.88))" },
+      { name: "linkedin", src: "Assets/Backgrounds/ContactBacgrounds/LinkedIn.png", overlay: "linear-gradient(180deg, rgba(4,11,22,.62), rgba(4,11,22,.74))" }
+    ];
+
+    function overlayFor(theme) {
+      return theme.overlay;
+    }
+
+    themes.forEach(function (theme) {
+      var preload = new Image();
+      preload.src = theme.src; // preload all three once
+    });
+
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      contact.dataset.contactBackground = themes[0].name; // stable GitHub fallback; no rotation
+      return;
+    }
+
+    function layerFor(theme) {
+      var layer = document.createElement("div");
+      layer.className = "contact-bg-layer";
+      layer.setAttribute("aria-hidden", "true");
+      layer.style.backgroundImage = overlayFor(theme) + ', url("' + theme.src + '")';
+      layer.style.backgroundSize = "cover";
+      layer.style.backgroundPosition = "center";
+      layer.style.backgroundRepeat = "no-repeat";
+      return layer;
+    }
+
+    var layers = [layerFor(themes[0]), layerFor(themes[1])];
+    layers[0].classList.add("is-active");
+    contact.insertBefore(layers[1], contact.firstChild);
+    contact.insertBefore(layers[0], contact.firstChild);
+
+    var currentIndex = 0;
+    var activeLayer = layers[0];
+    var standbyLayer = layers[1];
+    contact.dataset.contactBackground = themes[currentIndex].name;
+
+    // Keep the shared body continuation layer (behind the footer) in sync
+    // with the rotating Contact theme so the footer glass frosts the same
+    // image that is visible in the Contact section above it.
+    function syncFooterBackground(theme) {
+      document.body.style.setProperty("--footer-contact-bg", overlayFor(theme) + ', url("' + theme.src + '")');
+    }
+    syncFooterBackground(themes[currentIndex]);
+
+    window.setInterval(function () {
+      if (contact.hidden || document.hidden) return; // paused while Contact is not active
+      currentIndex = (currentIndex + 1) % themes.length;
+      var theme = themes[currentIndex];
+      standbyLayer.style.backgroundImage = overlayFor(theme) + ', url("' + theme.src + '")';
+      standbyLayer.classList.add("is-active");
+      activeLayer.classList.remove("is-active");
+      var swap = activeLayer;
+      activeLayer = standbyLayer;
+      standbyLayer = swap;
+      contact.dataset.contactBackground = theme.name;
+      syncFooterBackground(theme);
+    }, 7000);
+  }
+
+  /* ---------------------------- Shared lightbox ----------------------------
+     One native modal for TESDA + achievement evidence. Supports Escape, close,
+     keyboard focus restoration, and previous/next across a gallery. */
+  function initLightbox() {
+    var dialog = document.getElementById("lightbox");
+    var image = document.getElementById("lightbox-image");
+    var caption = document.getElementById("lightbox-caption");
+    var position = document.getElementById("lightbox-position");
+    var prevButton = document.getElementById("lightbox-prev");
+    var nextButton = document.getElementById("lightbox-next");
+    var closeButton = document.getElementById("lightbox-close");
+    if (!dialog || !image || !caption || !position || !prevButton || !nextButton || !closeButton) return;
+
+    var triggers = Array.from(document.querySelectorAll("[data-lightbox-trigger]"));
+    if (!triggers.length) return;
+
+    var activeTrigger = null;
+    var activeGallery = [];
+    var activeIndex = 0;
+
+    function showImage(index) {
+      activeIndex = (index + activeGallery.length) % activeGallery.length;
+      var trigger = activeGallery[activeIndex];
+      var src = trigger.getAttribute("data-lightbox-src");
+      var alt = trigger.getAttribute("data-lightbox-alt") || "";
+      var textCaption = trigger.getAttribute("data-lightbox-caption") || alt;
+
+      image.setAttribute("src", src);
+      image.setAttribute("alt", alt);
+      caption.textContent = textCaption;
+      position.textContent = activeGallery.length > 1 ? (activeIndex + 1) + " / " + activeGallery.length : "";
+
+      var hasMultiple = activeGallery.length > 1;
+      prevButton.hidden = !hasMultiple;
+      nextButton.hidden = !hasMultiple;
+    }
+
+    function openLightbox(trigger) {
+      activeTrigger = trigger;
+      var galleryRoot = trigger.closest("[data-lightbox-gallery]");
+      activeGallery = galleryRoot ? Array.from(galleryRoot.querySelectorAll("[data-lightbox-trigger]")) : [trigger];
+      if (!activeGallery.length) activeGallery = [trigger];
+      showImage(activeGallery.indexOf(trigger));
+
+      if (typeof dialog.showModal === "function") dialog.showModal();
+      else dialog.setAttribute("open", "");
+      closeButton.focus();
+    }
+
+    function closeLightbox() { if (dialog.open) dialog.close(); }
+
+    triggers.forEach(function (trigger) {
+      trigger.addEventListener("click", function () { openLightbox(trigger); });
+    });
+
+    closeButton.addEventListener("click", closeLightbox);
+    prevButton.addEventListener("click", function () { showImage(activeIndex - 1); });
+    nextButton.addEventListener("click", function () { showImage(activeIndex + 1); });
+
+    dialog.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" || event.key === "Esc") {
+        event.preventDefault();
+        closeLightbox();
+        return;
+      }
+      if (activeGallery.length < 2) return;
+      if (event.key === "ArrowLeft") { event.preventDefault(); showImage(activeIndex - 1); }
+      else if (event.key === "ArrowRight") { event.preventDefault(); showImage(activeIndex + 1); }
+    });
+
+    dialog.addEventListener("close", function () {
+      if (activeTrigger && typeof activeTrigger.focus === "function") activeTrigger.focus();
+    });
+
+    dialog.addEventListener("click", function (event) {
+      if (event.target === dialog) closeLightbox();
+    });
+  }
+
+  /* ----------------------------- Copy phone number -----------------------------
+     ONE shared clipboard helper + one rendered `<button>` per location; native
+     keyboard + touch activation. Number copied verbatim. No `tel:`. No layout
+     shifts; reserved confirmation area. Clipboard API + `execCommand` fallback.
+     Failed copies show nothing successful. Timers are per button + reset. */
+  var PHONE_NUMBER = "0994 857 4035";
+  var PHONE_COPY_CONFIRMATION = "Copied!";
+
+  async function copyPhoneNumber() {
+    // Clipboard API (secure/permitted contexts), then legacy selection fallback.
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      try { await navigator.clipboard.writeText(PHONE_NUMBER); return true; } catch (e) { /* fall back */ }
+    }
+
+    var previousFocus = document.activeElement;
+    var scratch = document.createElement("textarea"); // temporary only; not HTML section/content
+    scratch.value = PHONE_NUMBER;
+    scratch.setAttribute("readonly", "");
+    scratch.setAttribute("aria-hidden", "true");
+    scratch.style.position = "fixed";
+    scratch.style.left = "-9999px";
+    scratch.style.top = "0";
+    scratch.style.opacity = "0";
+    document.body.appendChild(scratch);
+    scratch.focus();
+    scratch.select();
+    if (typeof scratch.setSelectionRange === "function") scratch.setSelectionRange(0, PHONE_NUMBER.length);
+    var copied = false;
+    try { copied = document.execCommand("copy"); } catch (e) { copied = false; }
+    scratch.remove();
+    if (previousFocus && typeof previousFocus.focus === "function") previousFocus.focus();
+    return copied;
+  }
+
+  function addPhoneCopy(list, itemClass, buttonClass) {
+    if (!list || list.querySelector("[data-copy-phone-number='" + PHONE_NUMBER + "']")) return;
+
+    var item = document.createElement("li");
+    item.className = itemClass + " phone-copy";
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = buttonClass + " phone-copy__button";
+    button.setAttribute("data-copy-phone-number", PHONE_NUMBER); // trigger metadata; actual copied value hardcoded shared
+    button.setAttribute("aria-label", "Copy phone number " + PHONE_NUMBER);
+    button.title = "Copy " + PHONE_NUMBER;
+
+    var value = document.createElement("span");
+    value.className = "phone-copy__number";
+    value.textContent = PHONE_NUMBER;
+    var status = document.createElement("span");
+    status.className = "phone-copy__status";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    status.setAttribute("aria-atomic", "true");
+    // Fixed reserved space; no layout shift. Empty until successful copy.
+    button.appendChild(value);
+    button.appendChild(status);
+    item.appendChild(button);
+    list.appendChild(item);
+
+    var copyTimer = null;
+    button.addEventListener("click", async function (event) {
+      event.preventDefault();
+      event.stopPropagation(); // independent from project/profile/contact/navigation handlers
+      if (!await copyPhoneNumber()) return; // no false success
+      if (copyTimer !== null) window.clearTimeout(copyTimer);
+      status.textContent = PHONE_COPY_CONFIRMATION;
+      button.classList.add("is-copied");
+      copyTimer = window.setTimeout(function () {
+        status.textContent = "";
+        button.classList.remove("is-copied");
+        copyTimer = null;
+      }, 1600);
+    });
+  }
+
+  ready(function () {
+    // Hero contact + Contact section: same shared copy behavior.
+    addPhoneCopy(document.querySelector(".hero__social"), "hero__social-item", "hero__social-link");
+    addPhoneCopy(document.querySelector("#contact .contact__list--links"), "contact__item contact__item--phone", "contact__link contact__link--icon contact__link--no-icon");
+
+    initAchievementChapters();
+
+    var panelAI = document.getElementById("skills-panel-4");
+    var panelBackend = document.getElementById("skills-panel-3");
+    var panelTools = document.getElementById("skills-panel-6");
+    var panelGame = document.getElementById("skills-panel-7");
+
+    // Requested additions + newly available local matching icons. No duplicate invented assets.
+    addSkill(panelAI, "NumPy", "numpy.jpg");
+    addSkill(panelAI, "pandas", "Pandas.jpg");
+    addSkill(panelAI, "Matplotlib", "Matplotlib.jpg");
+    addSkill(panelAI, "scikit-learn", "ScikitLearn.jpg");
+    addSkill(panelAI, "OpenCV", "OpenCV.jpg");
+    addSkill(panelAI, "Hugging Face", "HuggingFace.jpg");
+    upgradeExistingSkill("LiteRT", "LiteRT.jpg", panelAI); // existing LiteRT entry; new matching icon
+    addSkill(panelBackend, "Requests"); // no suitable local Requests logo; text-only
+    addSkill(panelTools, "OpenCode", "OpenCode.jpg"); // existing local OpenCode logo
+    addSkill(panelTools, "Claude Code", "ClaudeCode.jpg"); // existing local Claude Code logo
+    addSkill(panelTools, "OpenAI Codex", "OpenAI%20Codex.jpg"); // existing local Codex logo; actual `OpenAI Codex.jpg`
+    addSkill(panelTools, "Ziva", "Ziva.png"); // existing local Ziva logo
+    upgradeExistingSkill("Unity", "Unity.jpg", panelGame); // newly added actual Unity image
+    upgradeExistingSkill("Godot", "Godot.jpg", panelGame); // newly added actual Godot image
+
+    initSkillsTabs();
+    initTechnologyConveyor();
+    initAchievementGalleryScroll();
+    initContactBackgrounds(); // Contact-only GitHub -> Google -> LinkedIn rotation
+    initCvModal();
+    initProjectsRedesign();
+    initProjectDetailViews(); // replaces per-card dropdowns + reusable modal with dedicated views
+    initLightbox();
+  });
+})();
