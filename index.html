@@ -18,6 +18,8 @@
   <title>CIEL Portfolio | John Ezekiel M. Yorong - AI Engineer &amp; Software Engineer</title>
   <!-- Favicon: Rimuru icon (local). Not used as page decoration. -->
   <link rel="icon" href="Assets/Icons/rimuru.ico" type="image/x-icon" sizes="any">
+  <link rel="preload" as="image" href="Assets/Profile%20Images/Profile.png" fetchpriority="high">
+  <link rel="preload" as="image" href="Assets/Profile%20Images/Profile-Rimuru.png">
   <link rel="stylesheet" href="styles.css">
   <!-- Hero profile image toggle and pointer reveal. -->
   <script src="script.js" defer></script>
@@ -104,12 +106,13 @@
           class="hero__profile-toggle"
           id="profile-toggle"
           aria-pressed="false"
-          aria-label="Toggle profile image"
+          aria-label="Show alternate profile image"
+          aria-busy="false"
         >
-          <!-- Two existing 1254×1254 images share exactly one aligned box; Rimuru stays underneath. -->
+          <!-- Both existing portraits share one aligned square; script.js reveals between them. -->
           <span class="hero__profile-stack" id="profile-stack">
             <img
-              class="hero__profile-image"
+              class="hero__profile-image is-current"
               id="profile-image"
               src="Assets/Profile Images/Profile.png"
               alt="Portrait of John Ezekiel M. Yorong"
@@ -119,7 +122,7 @@
               decoding="async"
             >
             <img
-              class="hero__profile-image hero__profile-rimuru"
+              class="hero__profile-image hero__profile-rimuru is-alternate"
               id="profile-rimuru"
               src="Assets/Profile Images/Profile-Rimuru.png"
               alt=""
@@ -193,35 +196,45 @@
             I am John Ezekiel M. Yorong, a software engineer and AI engineer studying Information Technology at Polytechnic University of the Philippines - San Pedro Campus. I build practical products across AI applications, mobile and web development, backend systems, and interactive games, while strengthening production-quality software engineering fundamentals.
           </p>
 
-          <!-- Biography content container: vertical timeline of short milestones -->
-          <div class="about__block about__bio">
+          <!-- Horizontal chapter track: touch, keyboard, and scroll choose the active story. -->
+          <div class="about__bio">
             <h4 class="about__block-title">Biography</h4>
-            <ol class="timeline">
-              <li class="timeline__item">
-                <div class="timeline__content">
-                  <h5 class="timeline__heading">Early Development</h5>
-                  <p class="timeline__text">During Grade 11 and Grade 12, I started developing software and working on laboratory projects. I also completed more than 30 small paid laboratory-related software projects for students at my school.</p>
-                </div>
-              </li>
-              <li class="timeline__item">
-                <div class="timeline__content">
-                  <h5 class="timeline__heading">College and Early Experience</h5>
-                  <p class="timeline__text">During my first year at PUP, I continued learning through academic programming exercises, software projects, and my first hackathon experiences.</p>
-                </div>
-              </li>
-              <li class="timeline__item">
-                <div class="timeline__content">
-                  <h5 class="timeline__heading">Freelance and Collaboration</h5>
-                  <p class="timeline__text">I expanded into freelance client projects and larger software applications. I gained experience working independently and collaborating with unfamiliar teammates during competitions.</p>
-                </div>
-              </li>
-              <li class="timeline__item">
-                <div class="timeline__content">
-                  <h5 class="timeline__heading">Current Development</h5>
-                  <p class="timeline__text">I now focus on AI-powered applications, hybrid and local AI, cross-platform systems, Android development, software architecture, and interactive experiences.</p>
-                </div>
-              </li>
-            </ol>
+            <div class="timeline-scroll" role="region" aria-label="Biography chapters" tabindex="0">
+              <svg class="timeline__route" aria-hidden="true" focusable="false" preserveAspectRatio="none">
+                <path class="timeline__route-base"></path>
+                <path class="timeline__route-progress"></path>
+              </svg>
+              <ol class="timeline">
+                <li class="timeline__item is-active">
+                  <svg class="timeline__star" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 1.6 14.9 8l6.9.7-5.2 4.6 1.5 6.8-6.1-3.6-6.1 3.6 1.5-6.8-5.2-4.6 6.9-.7L12 1.6Z"></path></svg>
+                  <div class="timeline__content">
+                    <h5 class="timeline__heading" aria-current="step">Early Development</h5>
+                    <p class="timeline__text">During Grade 11 and Grade 12, I started developing software and working on laboratory projects. I also completed more than 30 small paid laboratory-related software projects for students at my school.</p>
+                  </div>
+                </li>
+                <li class="timeline__item">
+                  <svg class="timeline__star" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 1.6 14.9 8l6.9.7-5.2 4.6 1.5 6.8-6.1-3.6-6.1 3.6 1.5-6.8-5.2-4.6 6.9-.7L12 1.6Z"></path></svg>
+                  <div class="timeline__content">
+                    <h5 class="timeline__heading">College and Early Experience</h5>
+                    <p class="timeline__text">During my first year at PUP, I continued learning through academic programming exercises, software projects, and my first hackathon experiences.</p>
+                  </div>
+                </li>
+                <li class="timeline__item">
+                  <svg class="timeline__star" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 1.6 14.9 8l6.9.7-5.2 4.6 1.5 6.8-6.1-3.6-6.1 3.6 1.5-6.8-5.2-4.6 6.9-.7L12 1.6Z"></path></svg>
+                  <div class="timeline__content">
+                    <h5 class="timeline__heading">Freelance and Collaboration</h5>
+                    <p class="timeline__text">I expanded into freelance client projects and larger software applications. I gained experience working independently and collaborating with unfamiliar teammates during competitions.</p>
+                  </div>
+                </li>
+                <li class="timeline__item">
+                  <svg class="timeline__star" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 1.6 14.9 8l6.9.7-5.2 4.6 1.5 6.8-6.1-3.6-6.1 3.6 1.5-6.8-5.2-4.6 6.9-.7L12 1.6Z"></path></svg>
+                  <div class="timeline__content">
+                    <h5 class="timeline__heading">Current Development</h5>
+                    <p class="timeline__text">I now focus on AI-powered applications, hybrid and local AI, cross-platform systems, Android development, software architecture, and interactive experiences.</p>
+                  </div>
+                </li>
+              </ol>
+            </div>
           </div>
         </section>
 
@@ -241,7 +254,7 @@
         <!-- C. Specialization / Areas of Expertise: Python, PyTorch, SQL remain first. -->
         <section class="about__block about__section about__specialization" aria-labelledby="about-specialization-heading">
           <h3 class="about__block-title" id="about-specialization-heading">Specialization / Areas of Expertise</h3>
-          <ol class="specialization-list">
+          <ul class="specialization-list">
             <li><strong>Python</strong></li>
             <li><strong>PyTorch</strong></li>
             <li><strong>SQL</strong></li>
@@ -253,25 +266,47 @@
             <li>Web Development</li>
             <li>Game Development</li>
             <li>Software Architecture and System Design</li>
-          </ol>
+          </ul>
           <p class="about__note">Full category-by-category skills are listed in the <a href="#skills">Skills &amp; Technologies</a> section. No proficiency levels are inferred.</p>
         </section>
 
         <!-- D. Portfolio Statistics: counts derive from current rendered/listed source data. -->
         <section class="about__block about__section about__stats-section" aria-labelledby="about-stats-heading">
           <h3 class="about__block-title" id="about-stats-heading">Portfolio Statistics</h3>
-          <dl class="about-stats">
-            <div class="about-stat">
-              <dt>Projects</dt>
-              <dd><strong>16</strong></dd>
-              <dd class="about-stat__note">16 rendered project entries. One entry groups 30+ laboratory projects; no separate total individual project count is supplied.</dd>
-            </div>
-            <div class="about-stat">
-              <dt>Hackathon podiums</dt>
-              <dd><strong>3</strong></dd>
-              <dd class="about-stat__note">Derived from three listed hackathon podium placements; no separate total is explicitly stated.</dd>
-            </div>
-          </dl>
+          <div class="about-stats-layout">
+            <dl class="about-stats">
+              <div class="about-stat">
+                <dt>Projects</dt>
+                <dd><strong>16</strong></dd>
+              </div>
+              <div class="about-stat">
+                <dt>Hackathon podiums</dt>
+                <dd><strong>3</strong></dd>
+              </div>
+            </dl>
+            <section class="github-contributions" aria-labelledby="github-contributions-heading" aria-busy="true">
+              <div class="github-contributions__header">
+                <h4 id="github-contributions-heading">GitHub Contributions</h4>
+                <p id="github-contributions-total" class="github-contributions__total"></p>
+              </div>
+              <p id="github-contributions-status" class="github-contributions__status" role="status" aria-live="polite">Loading public contribution activity…</p>
+              <a id="github-contributions-link" class="github-contributions__link" href="https://github.com/Zelycx" target="_blank" rel="noopener noreferrer" aria-label="Open Zelycx's GitHub profile">
+                <div class="github-contributions__scroll" id="github-contributions-scroll" tabindex="0" hidden>
+                  <div class="github-contributions__months" id="github-contributions-months" aria-hidden="true"></div>
+                  <div class="github-contributions__calendar-row">
+                    <div class="github-contributions__weekdays" aria-hidden="true">
+                      <span></span><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span>
+                    </div>
+                    <div class="github-contributions__grid" id="github-contributions-grid" role="img" aria-label="Daily GitHub contribution activity for Zelycx"></div>
+                  </div>
+                  <div class="github-contributions__legend" aria-hidden="true">
+                    <span>Less</span><i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i><span>More</span>
+                  </div>
+                </div>
+              </a>
+              <p id="github-contributions-error" class="github-contributions__error" hidden></p>
+            </section>
+          </div>
           <div class="about__actions">
             <a class="button button--primary" href="#projects">View Projects</a>
             <a class="button button--secondary" href="#achievements">View Achievements</a>
@@ -283,19 +318,16 @@
           <h3 class="about__block-title" id="about-additional-heading">Additional About Information</h3>
           <div class="about__additional-grid">
 
-            <!-- Education information container: native expand/collapse, collapsed by default -->
-            <details class="about__block about__details about__education">
-              <summary class="about__summary">
+            <!-- Education facts remain visible as part of the About content. -->
+            <article class="about__block about__details about__education">
+              <h4 class="about__summary">
                 <svg class="about__summary-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
                   <path d="M22 10 12 5 2 10l10 5 10-5z"></path>
                   <path d="M6 12v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"></path>
                   <path d="M22 10v6"></path>
                 </svg>
                 <span class="about__block-title about__summary-title">Education</span>
-                <svg class="about__summary-indicator" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                  <path d="m6 9 6 6 6-6"></path>
-                </svg>
-              </summary>
+              </h4>
               <div class="about__details-content">
                 <ul class="about__list">
                   <li class="about__list-item">
@@ -309,21 +341,18 @@
                   </li>
                 </ul>
               </div>
-            </details>
+            </article>
 
             <!-- Technical interests container renamed Tech Interests; existing content preserved. -->
-            <details class="about__block about__details about__interests">
-              <summary class="about__summary">
+            <article class="about__block about__details about__interests">
+              <h4 class="about__summary">
                 <svg class="about__summary-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
                   <rect x="4" y="4" width="16" height="16" rx="2"></rect>
                   <rect x="9" y="9" width="6" height="6"></rect>
                   <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"></path>
                 </svg>
                 <span class="about__block-title about__summary-title">Tech Interests</span>
-                <svg class="about__summary-indicator" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                  <path d="m6 9 6 6 6-6"></path>
-                </svg>
-              </summary>
+              </h4>
               <div class="about__details-content">
                 <ul class="about__list">
                   <li class="about__list-item">Agentic AI and AI-powered applications.</li>
@@ -336,20 +365,17 @@
                   <li class="about__list-item">Software architecture and system design.</li>
                 </ul>
               </div>
-            </details>
+            </article>
 
-            <!-- Development philosophy container: native expand/collapse, collapsed by default -->
-            <details class="about__block about__details about__philosophy">
-              <summary class="about__summary">
+            <!-- Development philosophy remains visible with the other About facts. -->
+            <article class="about__block about__details about__philosophy">
+              <h4 class="about__summary">
                 <svg class="about__summary-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
                   <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
                   <path d="m9 12 2 2 4-4"></path>
                 </svg>
                 <span class="about__block-title about__summary-title">Development Philosophy</span>
-                <svg class="about__summary-indicator" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                  <path d="m6 9 6 6 6-6"></path>
-                </svg>
-              </summary>
+              </h4>
               <div class="about__details-content">
                 <ul class="about__list">
                   <li class="about__list-item">Build practical solutions instead of unnecessary features.</li>
@@ -360,27 +386,24 @@
                   <li class="about__list-item">Build systems that solve actual user problems.</li>
                 </ul>
               </div>
-            </details>
+            </article>
 
-            <!-- Career goals container: native expand/collapse, collapsed by default -->
-            <details class="about__block about__details about__goals">
-              <summary class="about__summary">
+            <!-- Career goals remain visible with the other About facts. -->
+            <article class="about__block about__details about__goals">
+              <h4 class="about__summary">
                 <svg class="about__summary-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
                   <circle cx="12" cy="12" r="9"></circle>
                   <circle cx="12" cy="12" r="5"></circle>
                   <circle cx="12" cy="12" r="1"></circle>
                 </svg>
                 <span class="about__block-title about__summary-title">Career Goals</span>
-                <svg class="about__summary-indicator" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                  <path d="m6 9 6 6 6-6"></path>
-                </svg>
-              </summary>
+              </h4>
               <div class="about__details-content">
                 <p class="about__block-content">
                   My goal is to continue growing as an AI engineer and software engineer, develop production-quality intelligent systems, strengthen my software engineering fundamentals, and contribute to meaningful technology projects.
                 </p>
               </div>
-            </details>
+            </article>
 
           </div>
         </section>
@@ -439,15 +462,6 @@
         <h2 class="section__heading" id="projects-heading">Featured AI &amp; Intelligent Systems</h2>
         <p class="section__intro">My three strongest projects for my positioning as an AI Engineer and Software Engineer.</p>
       </header>
-
-      <!-- Category filter structure -->
-      <div class="project-filters" role="group" aria-label="Filter projects by category">
-        <button type="button" class="filter-button" data-action="filter-projects" data-filter="all" data-category="all" aria-pressed="true">All</button>
-        <button type="button" class="filter-button" data-action="filter-projects" data-filter="agentic-ai" data-category="agentic-ai" aria-pressed="false">Agentic AI</button>
-        <button type="button" class="filter-button" data-action="filter-projects" data-filter="ai-applications" data-category="ai-applications" aria-pressed="false">AI Applications</button>
-        <button type="button" class="filter-button" data-action="filter-projects" data-filter="web-development" data-category="web-development" aria-pressed="false">Web Development</button>
-        <button type="button" class="filter-button" data-action="filter-projects" data-filter="mobile-development" data-category="mobile-development" aria-pressed="false">Mobile Development</button>
-      </div>
 
       <div class="projects__grid" id="projects-grid">
 
@@ -609,6 +623,15 @@
 
         <h2 class="other-projects__heading" id="other-projects-heading">Other Projects &amp; Software Engineering</h2>
         <p class="other-projects__intro">The three featured projects above are not the entirety of the portfolio. Additional web, mobile, game, desktop, team, and freelance work, organized by category.</p>
+        <!-- These controls filter only the Other Projects collection below. -->
+        <div class="project-filters" role="group" aria-label="Filter other projects by category">
+          <button type="button" class="filter-button" data-action="filter-projects" data-filter="all" data-category="all" aria-pressed="true">All</button>
+          <button type="button" class="filter-button" data-action="filter-projects" data-filter="agentic-ai" data-category="agentic-ai" aria-pressed="false">Agentic AI</button>
+          <button type="button" class="filter-button" data-action="filter-projects" data-filter="ai-applications" data-category="ai-applications" aria-pressed="false">AI Applications</button>
+          <button type="button" class="filter-button" data-action="filter-projects" data-filter="web-development" data-category="web-development" aria-pressed="false">Web Development</button>
+          <button type="button" class="filter-button" data-action="filter-projects" data-filter="mobile-development" data-category="mobile-development" aria-pressed="false">Mobile Development</button>
+        </div>
+        <p class="projects-filter-status" id="projects-filter-status" role="status" aria-live="polite" hidden></p>
 
     <!-- ==============================================================
          COPY-AND-EDIT PATTERNS (comments only; not shown on the website)

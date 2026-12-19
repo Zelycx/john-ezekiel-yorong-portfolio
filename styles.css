@@ -112,6 +112,7 @@
   /* ---- Motion ---- */
   --transition-fast: 150ms ease;
   --transition: 200ms ease;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
   /* ---- Layering ---- */
   --z-header: 100;
@@ -215,6 +216,11 @@ canvas {
 .site-main {
   display: block;
 }
+
+/* Let the active single-section view fill short screens and push the footer down. */
+body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; }
+.site-main { flex: 1 0 auto; min-width: 0; }
+.site-footer { flex: 0 0 auto; }
 
 .site-main:focus {
   outline: none;
@@ -1540,13 +1546,10 @@ summary:focus-visible {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-5);
-  border-radius: inherit;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
   list-style: none;
-}
-
-.about__summary:hover {
-  background-color: var(--color-primary-tint);
 }
 
 .about__summary-icon {
@@ -1568,25 +1571,8 @@ summary:focus-visible {
   letter-spacing: 0.02em;
 }
 
-.about__summary-indicator {
-  flex-shrink: 0;
-  width: 20px;
-  height: 20px;
-  color: var(--color-ice);
-  transition: transform var(--transition-fast);
-}
-
-.about__details[open] .about__summary-indicator {
-  transform: rotate(180deg);
-}
-
 .about__details-content {
-  padding: 0 var(--space-5) var(--space-5) calc(var(--space-5) + 22px + var(--space-3));
-  border-top: 1px solid var(--color-border);
-}
-
-.about__details[open] .about__summary {
-  border-bottom: 1px solid var(--color-border);
+  padding: 0 var(--space-4) var(--space-4);
 }
 
 .about__details-content .about__list {
@@ -2024,7 +2010,7 @@ summary:focus-visible {
 .project-card__toggle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 .project-card__details[open] .project-card__toggle { border-bottom: 1px solid var(--color-border); }
 .project-card__body { margin-top: 0; }
-.project-card__preview .project-card__image { border-bottom: 1px solid var(--color-border); }
+.project-card__preview .project-card__image { border-bottom: 0; }
 
 /* ---------- Contact: local icon links + single primary action ---------- */
 .contact__grid--simple { justify-items: stretch; }
@@ -2130,7 +2116,6 @@ html { scroll-padding-top: calc(var(--header-height) + var(--space-4)); }
 .about__summary { padding: var(--space-3) var(--space-4); gap: var(--space-2); }
 .about__summary-icon { width: 18px; height: 18px; }
 .about__summary-title, .about__block-title.about__summary-title { font-size: var(--text-sm); }
-.about__summary-indicator { width: 16px; height: 16px; }
 .about__details-content { padding-left: var(--space-4); padding-right: var(--space-4); }
 
 
@@ -2211,11 +2196,8 @@ html { scroll-padding-top: calc(var(--header-height) + var(--space-4)); }
 .about__details { max-width: 100%; align-self: start; }
 .about__summary { padding: var(--space-3) var(--space-4); gap: var(--space-2); }
 .about__summary-icon { width: 18px; height: 18px; flex-shrink: 0; }
-.about__summary-indicator { width: 16px; height: 16px; flex-shrink: 0; }
 .about__summary-title, .about__block-title.about__summary-title { font-size: var(--text-sm); }
 .about__details-content { padding: var(--space-3) var(--space-4) var(--space-4); }
-.about__summary:hover { background-color: var(--color-primary-tint); }
-.about__summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 
 /* ---- 7. Projects + detail states ----
    Native <details> remains the no-JavaScript fallback for project cards. */
@@ -3055,31 +3037,185 @@ html { scroll-padding-top: calc(var(--header-height) + var(--space-4)); }
 .hero__social-name { overflow-wrap: anywhere; }
 
 /* ---- ABOUT ---- */
+#about .section__header,
+#about .about__grid {
+  width: min(100%, 58rem);
+  max-width: 58rem;
+  margin-left: 0;
+  margin-right: auto;
+}
+#about .section__header {
+  text-align: left;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border: 1px solid rgba(121, 217, 242, 0.36);
+  border-radius: var(--radius-sm);
+  background: rgba(2, 8, 16, 0.22);
+  overflow-wrap: anywhere;
+}
 .about__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
 .about__grid > .about__section { grid-column: 1 / -1; }
 .about__section { min-width: 0; overflow-wrap: break-word; }
 .about__section > h3:first-child { margin-top: 0; }
-.about__bio { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
+.about__bio { margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
 .about__note { color: var(--color-text-muted); font-size: var(--text-sm); }
+
+/* The biography is a horizontal star-map; the SVG route shares its scroll track. */
+.timeline-scroll {
+  position: relative;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: var(--space-1) 0 var(--space-2);
+  scrollbar-color: rgba(121, 217, 242, 0.58) rgba(121, 217, 242, 0.08);
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: none;
+}
+.timeline-scroll:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.timeline-scroll::-webkit-scrollbar { height: 8px; }
+.timeline-scroll::-webkit-scrollbar-track { border-radius: var(--radius-pill); background: rgba(121, 217, 242, 0.08); }
+.timeline-scroll::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: var(--radius-pill); background: rgba(121, 217, 242, 0.58); background-clip: padding-box; }
+.timeline-scroll::-webkit-scrollbar-thumb:hover { background-color: rgba(183, 237, 250, 0.82); }
+.timeline__route {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  max-width: none;
+  max-height: none;
+  pointer-events: none;
+}
+.timeline__route-base,
+.timeline__route-progress {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.timeline__route-base { stroke: rgba(121, 217, 242, 0.25); stroke-width: 2; }
+.timeline__route-progress {
+  stroke: var(--color-ice);
+  stroke-width: 3;
+  filter: drop-shadow(0 0 5px rgba(121, 217, 242, 0.62));
+}
+.timeline-scroll .timeline {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: stretch;
+  width: max-content;
+  min-width: 100%;
+  min-height: 31rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.timeline-scroll .timeline::before { content: none; }
+.timeline-scroll .timeline__item {
+  position: relative;
+  flex: 0 0 18rem;
+  height: 31rem;
+  padding: 0;
+}
+.timeline-scroll .timeline__item::before { content: none; }
+.timeline-scroll .timeline__content { position: relative; z-index: 1; height: 100%; }
+.timeline-scroll .timeline__star {
+  position: absolute;
+  z-index: 2;
+  left: calc(50% - 1rem);
+  width: 2rem;
+  height: 2rem;
+  overflow: visible;
+  fill: #8db4c2;
+  stroke: rgba(218, 247, 255, 0.58);
+  stroke-width: 0.65;
+  filter: drop-shadow(0 0 3px rgba(121, 217, 242, 0.26));
+  transition: fill 180ms var(--ease-out), filter 180ms var(--ease-out), transform 180ms var(--ease-out);
+  transform-origin: center;
+}
+.timeline-scroll .timeline__item:nth-child(odd) .timeline__star { top: 6.1rem; }
+.timeline-scroll .timeline__item:nth-child(even) .timeline__star { top: 14.95rem; }
+.timeline-scroll .timeline__heading {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  margin: 0;
+  padding-inline: var(--space-2);
+  color: var(--color-text-muted);
+  font-weight: 600;
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  text-align: center;
+  transition: color 180ms var(--ease-out), font-weight 180ms var(--ease-out);
+}
+.timeline-scroll .timeline__item:nth-child(odd) .timeline__heading { top: 2.9rem; }
+.timeline-scroll .timeline__item:nth-child(even) .timeline__heading { top: 17.1rem; }
+.timeline-scroll .timeline__item.is-active .timeline__heading { color: var(--color-ice-soft); font-weight: 700; }
+.timeline-scroll .timeline__item.is-active .timeline__star {
+  fill: var(--color-ice-soft);
+  stroke: #ffffff;
+  filter: drop-shadow(0 0 4px rgba(121, 217, 242, 0.72));
+  transform: scale(1.14);
+}
+.timeline-scroll .timeline__text {
+  position: absolute;
+  top: 20.8rem;
+  left: var(--space-2);
+  width: calc(100% - var(--space-4));
+  margin: 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid rgba(121, 217, 242, 0.18);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(4px);
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out), visibility 0s linear 180ms;
+}
+.timeline-scroll .timeline__item.is-active .timeline__text {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  transition-delay: 0s;
+}
 
 .specialization-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: var(--space-2);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--space-5);
   margin: var(--space-4) 0;
-  padding-left: var(--space-5);
+  padding: 0;
+  list-style: none;
 }
-.specialization-list li { padding-left: var(--space-2); color: var(--color-text); }
+.specialization-list li { min-width: 0; padding: var(--space-2) 0; border-bottom: 1px solid var(--color-border); color: var(--color-text); overflow-wrap: anywhere; }
 .specialization-list li:first-child,
 .specialization-list li:nth-child(2),
 .specialization-list li:nth-child(3) { color: var(--color-gold-light); }
 
-.about-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); margin: var(--space-4) 0; }
-.about-stat { min-width: 0; padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+.about-stats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  width: min(100%, 19rem);
+  margin: var(--space-3) 0;
+}
+.about-stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-direction: row-reverse;
+  min-width: 0;
+  min-height: 4.5rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: rgba(7, 17, 29, 0.52);
+}
 .about-stat dt { color: var(--color-text-muted); font-size: var(--text-sm); }
-.about-stat dd { margin: var(--space-2) 0 0; }
-.about-stat dd strong { color: var(--color-white); font-size: var(--text-2xl); line-height: 1.1; }
-.about-stat__note { color: var(--color-text-muted); font-size: var(--text-xs); overflow-wrap: break-word; }
+.about-stat dd { margin: 0; }
+.about-stat dd strong { color: var(--color-white); font-size: clamp(1.45rem, 1.2rem + 1vw, 1.8rem); line-height: 1; }
 .about__actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-5); }
 .about__actions .button { min-width: 0; }
 .about__additional { padding-top: var(--space-5); border-top: 1px solid var(--color-border); }
@@ -3223,6 +3359,7 @@ html { scroll-padding-top: calc(var(--header-height) + var(--space-4)); }
   .hero__actions .button { width: 100%; }
   .about__actions { display: grid; grid-template-columns: minmax(0, 1fr); }
   .about__actions .button { width: 100%; }
+  .specialization-list { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---- REDUCED MOTION ---- */
@@ -3231,6 +3368,15 @@ html { scroll-padding-top: calc(var(--header-height) + var(--space-4)); }
   .technology-conveyor__group[aria-hidden="true"] { display: none !important; }
   .technology-conveyor { overflow-x: auto; -webkit-mask-image: none; mask-image: none; }
   .chapter-button, .chapter-button:hover, .skills-panel .skill-card, .skills-panel .skill-card:hover { transition: none !important; transform: none !important; }
+  .timeline-scroll .timeline__heading, .timeline-scroll .timeline__star { transition: none !important; }
+  .timeline-scroll .timeline__item.is-active .timeline__star { transform: none !important; }
+  .timeline__route-progress { filter: none; }
+  .timeline-scroll .timeline__text,
+  .timeline-scroll .timeline__item.is-active .timeline__text {
+    transform: none;
+    transition: opacity 120ms ease, visibility 0s linear 120ms;
+  }
+  .timeline-scroll .timeline__item.is-active .timeline__text { transition-delay: 0s; }
   .achievement-panel.is-active, .skills-panel.is-active { animation: none !important; }
 }
 
@@ -3328,7 +3474,7 @@ html { scroll-padding-top: calc(var(--header-height) + var(--space-4)); }
   grid-template-columns: minmax(0, 1fr);
   border-color: var(--color-border-strong);
 }
-#projects .project-card--featured .project-card__preview { border-bottom: 1px solid var(--color-border); }
+#projects .project-card--featured .project-card__preview { border-bottom: 0; }
 #projects .project-card--featured .project-card__title { font-size: var(--text-2xl); }
 #projects .project-card:hover { transform: none; }
 @media (min-width: 900px) {
@@ -3645,6 +3791,13 @@ main > section.main-section.is-view-active { animation: portfolio-view-enter 180
   -webkit-overflow-scrolling: touch;
 }
 #projects .project-filters .filter-button { flex: 0 0 auto; scroll-snap-align: start; }
+#projects .project-filters { scrollbar-width: thin; }
+#projects .projects-filter-status {
+  width: min(100%, 1080px);
+  margin: 0 auto var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
 #projects .project-card.is-category-visible { animation: portfolio-view-enter 180ms ease both; }
 #projects .project-card[hidden], #projects .project-subsection[hidden] { display: none !important; }
 
@@ -3662,7 +3815,9 @@ main > section.main-section.is-view-active { animation: portfolio-view-enter 180
 #projects .section__header { width: 100%; max-width: min(100%,1080px); margin-inline: auto; }
 #projects #other-projects .other-projects__details { max-width: min(100%,1080px); }
 #projects #projects-grid { gap: var(--space-3); }
-#projects #other-projects { padding-block: var(--space-4); border-top: 1px solid var(--color-border); }
+#projects #other-projects { padding-block: var(--space-4); border-top: 0; }
+#projects .project-subsection__heading { padding-bottom: 0; border-bottom: 0; }
+#projects .project-card__details { border-top: 0; }
 #projects #other-projects .project-subsection { margin-top: var(--space-4); }
 #projects #other-projects .other-projects__grid { gap: var(--space-3); }
 
@@ -3713,6 +3868,7 @@ main > section.main-section.is-view-active { animation: portfolio-view-enter 180
 @media (max-width: 480px) {
   #projects #projects-grid > .project-card { height: auto; }
 }
+
 @media (max-width: 360px) {
   #projects #projects-grid > .project-card { height: auto; }
 }
@@ -3824,7 +3980,6 @@ main > section.main-section.is-view-active { animation: portfolio-view-enter 180
 #projects .project-card__image {
   width: 100%;
   border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  border-bottom: 1px solid var(--color-border);
   background: var(--color-background);
 }
 #projects .project-card__image img { border-radius: 0; }
@@ -3938,10 +4093,8 @@ main > section.main-section.is-view-active { animation: portfolio-view-enter 180
 
 /* FULL-SCREEN PROJECT SHOWCASE (dedicated in-page view, not a modal).
    Outer container spans the full available width; inner layout caps at
-   1280px for balance. Stacked composition: Back -> category -> title ->
-   summary -> prominent media -> full-width information sections. The page
-   scrolls (panel no longer traps scroll internally), starting below the
-   floating navigation. */
+   1280px for balance. The page scrolls through the project information and
+   evidence gallery below the floating navigation. */
 #project-overlay.project-overlay { width: 100%; max-width: none; max-height: none; margin: 0; }
 #project-overlay .project-overlay__panel {
   max-height: none;
@@ -3995,7 +4148,7 @@ main > section.main-section.is-view-active { animation: portfolio-view-enter 180
 #project-overlay .project-detail-gallery figure { min-width: 0; }
 #project-overlay .project-detail-gallery img { min-width: 0; }
 
-#project-overlay .project-detail-section { min-width: 0; padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
+#project-overlay .project-detail-section { min-width: 0; }
 #project-overlay .project-detail-section__title { margin: 0 0 var(--space-2); color: var(--color-gold-light); font-size: var(--text-sm); letter-spacing: .04em; }
 #project-overlay .project-detail-copy { margin: 0; color: var(--color-text-muted); line-height: 1.6; }
 #project-overlay .project-detail-copy + .project-detail-copy { margin-top: var(--space-2); }
@@ -4033,19 +4186,16 @@ main > section.main-section.is-view-active { animation: portfolio-view-enter 180
 }
 #project-overlay .project-overlay__media { background: rgba(7, 14, 26, 0.20); }
 #project-overlay .project-detail-section {
-  background: rgba(7, 14, 26, 0.27);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-4);
-  backdrop-filter: blur(14px) saturate(1.3);
-  -webkit-backdrop-filter: blur(14px) saturate(1.3);
-  box-shadow: var(--glass-shadow);
-  transition: background-color 250ms ease, border-color 250ms ease, box-shadow 250ms ease;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+  transition: none;
 }
 #project-overlay .project-detail-section:hover {
-  background: rgba(7, 14, 26, 0.34);
-  border-color: var(--glass-border-hover);
-  box-shadow: var(--glass-shadow-hover);
+  background: transparent;
+  box-shadow: none;
 }
 #project-overlay .project-detail-chip,
 #project-overlay .project-detail-link-row a {
@@ -4134,10 +4284,10 @@ main > section.main-section.is-view-active { animation: portfolio-view-enter 180
 }
 
 /* SECTION BACKGROUNDS — existing local Assets/Backgrounds images, one per
-   section. Each lives on a dedicated FIXED pseudo-element layer sized to the
-   viewport, so cover scaling/positioning never change when inner content
-   grows, collapses, or switches (filters, tabs, panels, expanded lists).
-   A restrained black gradient sits between image and content panels.
+   active section. Static art lives on the fixed body pseudo-element, whose
+   viewport-sized positioning box is independent of section content height.
+   About uses a left-to-right black / ice-blue tint above its existing image;
+   the other sections keep their restrained vertical black overlays.
    Hero background is unchanged above. */
 #about, #skills, #projects, #achievements, #contact {
   position: relative;
@@ -4145,76 +4295,31 @@ main > section.main-section.is-view-active { animation: portfolio-view-enter 180
   background-color: transparent;
   background-image: none;
 }
-#about::before, #skills::before, #projects::before, #achievements::before, #contact::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background-size: cover;
-  background-repeat: no-repeat;
-  pointer-events: none;
-}
 #about > *, #skills > *, #projects > *, #achievements > *, #contact > :not(.contact-bg-layer) {
   position: relative;
   z-index: 1;
 }
-#about::before {
-  background-image:
-    linear-gradient(180deg, rgba(2, 6, 12, 0.64), rgba(2, 6, 12, 0.76) 55%, rgba(2, 6, 12, 0.86)),
-    url("Assets/Backgrounds/aboutbackground.png");
-  background-position: center 32%;
-}
-#skills::before {
-  background-image:
-    linear-gradient(180deg, rgba(2, 6, 12, 0.60), rgba(2, 6, 12, 0.72) 55%, rgba(2, 6, 12, 0.82)),
-    url("Assets/Backgrounds/skillsbackground.png");
-  background-position: center 40%;
-}
-#projects::before {
-  background-image:
-    linear-gradient(180deg, rgba(2, 6, 12, 0.66), rgba(2, 6, 12, 0.78) 55%, rgba(2, 6, 12, 0.88)),
-    url("Assets/Backgrounds/projectsbackground.png");
-  background-position: center 38%;
-}
-#achievements::before {
-  background-image:
-    linear-gradient(180deg, rgba(2, 6, 12, 0.62), rgba(2, 6, 12, 0.74) 55%, rgba(2, 6, 12, 0.84)),
-    url("Assets/Backgrounds/achievementbackground.png");
-  background-position: center 30%;
-}
 
-/* CONTACT — rotating GitHub -> Google -> LinkedIn backgrounds (sections.js).
-   The CSS fallback (also the no-JS / reduced-motion state) is the fixed
-   GitHub pseudo-element layer above; JS layers are likewise fixed to the
-   viewport so their scale never changes with content height. */
-#contact::before {
-  background-image:
-    linear-gradient(180deg, rgba(4, 11, 22, 0.42), rgba(4, 11, 22, 0.58)),
-    url("Assets/Backgrounds/ContactBacgrounds/Github.jpg");
-  background-position: center;
-}
+/* Static section artwork lives on one viewport-sized body layer. Contact's
+   crossfade uses the fixed .contact-bg-layer elements below. */
+#about::before, #skills::before, #projects::before, #achievements::before, #contact::before { content: none; }
 .contact-bg-layer {
   position: fixed;
   inset: 0;
-  z-index: 0;
-  background-size: cover;
+  z-index: -1;
+  background-size: 100vw 100vh, cover;
   background-position: center;
   background-repeat: no-repeat;
   opacity: 0;
+  visibility: hidden;
   transition: opacity 1200ms ease;
   pointer-events: none; /* never intercept mouse or touch */
 }
 .contact-bg-layer.is-active { opacity: 1; }
+body:has(#contact:not([hidden])) > .contact-bg-layer { visibility: visible; }
 @media (prefers-reduced-motion: reduce) {
   .contact-bg-layer { transition: none !important; }
 }
-@media (max-width: 768px) {
-  #about::before { background-position: center 28%; }
-  #skills::before { background-position: center 35%; }
-  #projects::before { background-position: center 34%; }
-  #achievements::before { background-position: center 26%; }
-}
-
 /* ============ UNIFORM PROJECT CARDS + GLASSMORPHISM ============
    Every project card (Featured, Other, Desktop, Mobile, Freelance) uses one
    structure: fixed-height image region -> title (2-line reserved height,
@@ -4286,15 +4391,8 @@ main > section.main-section.is-view-active { animation: portfolio-view-enter 180
 }
 
 /* Footer: same nav glass family as a compact full-width bar. Translucency is
-   on the footer surface only; copyright text keeps full opacity/color.
-   DIAGNOSIS (why this previously looked solid): the section backgrounds are
-   fixed layers confined to their section's paint area, so below the section
-   the footer sat over the body's near-uniform dark field — backdrop blur of
-   a flat field reads as an opaque rectangle. The body::before continuation
-   layer below paints the ACTIVE section's image (same cover/position as the
-   section layer) across the whole viewport, so it continues seamlessly
-   behind the footer and the footer's backdrop-filter has real image content
-   to frost. */
+   on the footer surface only; copyright text keeps full opacity/color. The
+   active viewport background continues behind it for the existing glass blur. */
 .site-footer {
   background: rgba(7, 14, 26, 0.42);
   border-top: 1px solid var(--glass-border);
@@ -4315,17 +4413,15 @@ main > section.main-section.is-view-active { animation: portfolio-view-enter 180
     0 -12px 34px rgba(0, 0, 0, 0.38);
 }
 
-/* Shared continuation layer behind the whole page (visible only where the
-   active section's own layer does not cover — i.e. behind the footer).
-   Image/gradient/position mirror each section's fixed layer exactly, so the
-   seam at the section's bottom edge is invisible. Contact rotation is kept
-   in sync via --footer-contact-bg, set by initContactBackgrounds(). */
+/* One viewport-sized static background layer follows the visible section.
+   It stays independent of content height and continues beneath the footer;
+   Contact rotation updates its image through --footer-contact-bg. */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -1;
-  background-size: cover;
+  background-size: 100vw 100vh, cover;
   background-repeat: no-repeat;
   pointer-events: none;
   background-position: center;
@@ -4333,38 +4429,66 @@ body::before {
     linear-gradient(180deg, rgba(3, 9, 18, 0.52), rgba(4, 11, 22, 0.76)),
     url("Assets/Backgrounds/Background-Hero.jpeg");
 }
+body::after { content: none; }
 body:has(#about:not([hidden]))::before {
-  background-position: center 32%;
+  z-index: -2;
+  background-size: 100vw 100vh, 100vw 100vh, 100vw 100vh;
+  background-position: left top, center, center;
+  background-repeat: no-repeat;
   background-image:
-    linear-gradient(180deg, rgba(2, 6, 12, 0.64), rgba(2, 6, 12, 0.76) 55%, rgba(2, 6, 12, 0.86)),
+    linear-gradient(90deg, #02060c 0%, rgba(2, 6, 12, 0.96) 21%, rgba(121, 217, 242, 0.72) 43%, rgba(121, 217, 242, 0.30) 62%, rgba(121, 217, 242, 0) 80%),
+    linear-gradient(180deg, rgba(2, 6, 12, 0.22), rgba(2, 6, 12, 0.38) 100%),
+    linear-gradient(180deg, #02060c 0%, rgba(2, 6, 12, 0.2) 22%, rgba(2, 6, 12, 0.2) 78%, #02060c 100%);
+}
+/* About artwork stays on a viewport-width track independent of About content height. */
+body:has(#about:not([hidden]))::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  /* Overlay the existing black-to-ice gradient so the full-viewport artwork stays visible. */
+  background-image:
+    linear-gradient(90deg, #02060c 0%, rgba(2, 6, 12, 0.92) 21%, rgba(121, 217, 242, 0.58) 43%, rgba(121, 217, 242, 0.20) 62%, transparent 80%),
     url("Assets/Backgrounds/aboutbackground.png");
+  background-size: 100vw 100vh, clamp(72rem, 76vw, 88rem) auto;
+  background-position: left top, right 6% center;
+  background-repeat: no-repeat;
 }
 body:has(#skills:not([hidden]))::before {
+  background-size: 100vw 100vh, cover;
   background-position: center 40%;
   background-image:
     linear-gradient(180deg, rgba(2, 6, 12, 0.60), rgba(2, 6, 12, 0.72) 55%, rgba(2, 6, 12, 0.82)),
     url("Assets/Backgrounds/skillsbackground.png");
 }
 body:has(#projects:not([hidden]))::before {
+  background-size: 100vw 100vh, cover;
   background-position: center 38%;
   background-image:
     linear-gradient(180deg, rgba(2, 6, 12, 0.66), rgba(2, 6, 12, 0.78) 55%, rgba(2, 6, 12, 0.88)),
     url("Assets/Backgrounds/projectsbackground.png");
 }
 body:has(#achievements:not([hidden]))::before {
+  background-size: 100vw 100vh, cover;
   background-position: center 30%;
   background-image:
     linear-gradient(180deg, rgba(2, 6, 12, 0.62), rgba(2, 6, 12, 0.74) 55%, rgba(2, 6, 12, 0.84)),
     url("Assets/Backgrounds/achievementbackground.png");
 }
 body:has(#contact:not([hidden]))::before {
+  background-size: 100vw 100vh, cover;
   background-position: center;
   background-image: var(--footer-contact-bg,
     linear-gradient(180deg, rgba(4, 11, 22, 0.42), rgba(4, 11, 22, 0.58)),
     url("Assets/Backgrounds/ContactBacgrounds/Github.jpg"));
 }
 @media (max-width: 768px) {
-  body:has(#about:not([hidden]))::before { background-position: center 28%; }
+  body:has(#about:not([hidden]))::after {
+    background-size: 100vw 100vh, min(92vw, 42rem) auto;
+    background-position: left top, 96% 70%;
+  }
+  body:has(#about:not([hidden]))::before { background-size: 100vw 100vh, 100vw 100vh, 100vw 100vh; background-position: left top, center, center; }
   body:has(#skills:not([hidden]))::before { background-position: center 35%; }
   body:has(#projects:not([hidden]))::before { background-position: center 34%; }
   body:has(#achievements:not([hidden]))::before { background-position: center 26%; }
@@ -4537,4 +4661,264 @@ body:has(#contact:not([hidden]))::before {
   .site-nav__link { padding: var(--space-1) var(--space-2); }
   main > section.main-section .section__header,
   main > section.main-section .hero__content { margin-top: 3.25rem; }
+}
+
+/* Rounded preview frames; contained media keeps project logos uncropped. */
+#projects #projects-grid .project-card__image,
+#projects #other-projects .project-card__image {
+  border-radius: clamp(20px, 1.6vw, 28px);
+  overflow: hidden;
+}
+#projects #projects-grid .project-card__image img,
+#projects #other-projects .project-card__image img {
+  border-radius: clamp(16px, 1.3vw, 22px);
+  object-fit: contain;
+  object-position: center;
+}
+#project-overlay .project-overlay__image,
+#project-overlay .project-detail-gallery img {
+  border-radius: clamp(20px, 1.6vw, 28px);
+  object-fit: contain;
+}
+
+/* Portfolio statistics share one compact layout: vertical metrics beside the live public calendar. */
+.about-stats-layout {
+  display: grid;
+  grid-template-columns: minmax(11rem, 0.38fr) minmax(0, 1.62fr);
+  align-items: stretch;
+  gap: clamp(0.75rem, 2vw, 1.25rem);
+  margin-top: var(--space-3);
+}
+.about-stats-layout .about-stats { margin: 0; }
+.about-stats-layout .about-stat { min-height: 4rem; }
+.github-contributions {
+  --github-cell-size: 0.62rem;
+  --github-cell-gap: 2px;
+  min-width: 0;
+  padding: clamp(0.75rem, 1.8vw, 1.1rem);
+  border: 1px solid rgba(121, 217, 242, 0.22);
+  border-radius: 18px;
+  background: rgba(3, 10, 18, 0.82);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+.github-contributions__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.55rem;
+}
+.github-contributions__header h4 { margin: 0; color: var(--color-ice-soft); font-size: var(--text-sm); }
+.github-contributions__total,
+.github-contributions__status,
+.github-contributions__error { margin: 0; color: var(--color-text-muted); font-size: var(--text-xs); }
+.github-contributions__link { display: block; color: inherit; text-decoration: none; }
+.github-contributions__link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; border-radius: 8px; }
+.github-contributions__scroll { overflow-x: auto; padding: 0.2rem 0 0.45rem; scrollbar-width: thin; scrollbar-color: rgba(121, 217, 242, 0.48) rgba(121, 217, 242, 0.07); }
+.github-contributions__months,
+.github-contributions__grid { display: grid; grid-auto-flow: column; grid-auto-columns: var(--github-cell-size); gap: var(--github-cell-gap); width: max-content; }
+.github-contributions__months { min-height: 1.1rem; color: var(--color-text-muted); font-size: 0.64rem; line-height: 1; }
+.github-contributions__months span { white-space: nowrap; }
+.github-contributions__calendar-row { display: flex; align-items: start; gap: 0.38rem; width: max-content; }
+.github-contributions__weekdays { display: grid; grid-template-rows: repeat(7, var(--github-cell-size)); gap: var(--github-cell-gap); color: var(--color-text-muted); font-size: 0.58rem; line-height: var(--github-cell-size); }
+.github-contributions__grid { grid-template-rows: repeat(7, var(--github-cell-size)); grid-auto-flow: column; }
+.github-contributions__day,
+.github-contributions__legend i {
+  display: block;
+  width: var(--github-cell-size);
+  height: var(--github-cell-size);
+  border: 1px solid rgba(182, 217, 231, 0.08);
+  border-radius: 2px;
+  background: rgba(132, 151, 169, 0.13);
+}
+.github-contributions__day[data-level="empty"] { visibility: hidden; }
+.github-contributions__day[data-level="1"], .github-contributions__legend i[data-level="1"] { background: #15546b; }
+.github-contributions__day[data-level="2"], .github-contributions__legend i[data-level="2"] { background: #1683a1; }
+.github-contributions__day[data-level="3"], .github-contributions__legend i[data-level="3"] { background: #46c2dd; }
+.github-contributions__day[data-level="4"], .github-contributions__legend i[data-level="4"] { background: #b9f4ff; }
+.github-contributions__day:not([data-level="empty"]):hover { outline: 1px solid #e9fbff; outline-offset: 1px; }
+.github-contributions__legend { display: flex; align-items: center; justify-content: flex-end; gap: 0.25rem; margin-top: 0.5rem; color: var(--color-text-muted); font-size: 0.62rem; }
+.github-contributions__legend span:first-child { margin-right: 0.12rem; }
+.github-contributions__legend span:last-child { margin-left: 0.12rem; }
+.github-contributions__legend i { width: 0.62rem; height: 0.62rem; }
+.github-contributions__error a { color: var(--color-ice-soft); }
+
+/* Give the timeline a dedicated star-map field; markers and paths stay readable over About art. */
+.about__bio {
+  margin-top: var(--space-4);
+  padding: clamp(0.85rem, 2.2vw, 1.35rem);
+  border: 1px solid rgba(121, 217, 242, 0.24);
+  border-radius: 20px;
+  background: rgba(1, 5, 11, 0.96);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+.about__bio > .about__block-title { margin-top: 0; }
+.timeline__route-base { stroke: rgba(156, 220, 240, 0.55); stroke-width: 2.5; }
+.timeline-scroll .timeline__star {
+  left: calc(50% - 1.2rem);
+  width: 2.4rem;
+  height: 2.4rem;
+  fill: #91cfe2;
+  stroke: #e5faff;
+  stroke-width: 0.8;
+  filter: drop-shadow(0 0 5px rgba(96, 206, 240, 0.58));
+}
+.timeline-scroll .timeline__item:first-child .timeline__star { fill: #d7f7ff; filter: drop-shadow(0 0 7px rgba(158, 235, 255, 0.82)); }
+.timeline-scroll .timeline__item.is-active .timeline__star { fill: #e4fbff; stroke: #fff; filter: drop-shadow(0 0 8px rgba(121, 217, 242, 0.92)); }
+.timeline__route-progress { stroke-width: 3.5; filter: drop-shadow(0 0 6px rgba(121, 217, 242, 0.76)); }
+
+/* All active section art uses the viewport-sized fixed pseudo layer, independent of content height. */
+body:has(#skills:not([hidden]))::before,
+body:has(#projects:not([hidden]))::before,
+body:has(#achievements:not([hidden]))::before,
+body:has(#contact:not([hidden]))::before {
+  background-size: 100vw 100vh, cover;
+  background-repeat: no-repeat;
+}
+
+/* Round the remaining project controls and showcase surfaces to match the cards/media. */
+#projects { border-top: 0; }
+#projects .project-card { border-radius: 23px; overflow: hidden; }
+#projects .projects__grid .project-card,
+#projects .other-projects__grid .project-card { border-radius: 23px; }
+#projects #projects-grid .project-card__image,
+#projects #other-projects .project-card__image {
+  width: min(100%, 420px);
+  height: auto;
+  aspect-ratio: 1 / 1;
+  align-self: center;
+  margin: 0.5rem auto 0;
+  border: 0;
+  border-radius: 20%;
+  background: rgba(1, 5, 11, 0.42);
+  overflow: hidden;
+}
+#projects #projects-grid .project-card__image img,
+#projects #other-projects .project-card__image img {
+  padding: 0;
+  border-radius: 25%;
+}
+#projects #projects-grid .project-card__image img.project-card__logo,
+#projects #other-projects .project-card__image img.project-card__logo {
+  /* Center contained logos at a larger square size inside the shared preview area. */
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+}
+#projects #projects-grid .project-card__image img:not(.project-card__logo),
+#projects #other-projects .project-card__image img:not(.project-card__logo) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#projects .project-card__toggle,
+#projects .other-projects__toggle,
+#projects .filter-button { border-radius: 14px; }
+#project-overlay .project-overlay__panel { border-radius: 24px; overflow: hidden; }
+#project-overlay .project-detail-gallery img,
+#project-overlay .project-overlay__image { border-radius: 20px; }
+
+@media (max-width: 768px) {
+  .about-stats-layout { grid-template-columns: minmax(0, 1fr); }
+  .about-stats-layout .about-stats { width: 100%; }
+  .about-stats-layout .about-stat { min-height: 3.6rem; }
+}
+@media (max-width: 480px) {
+  body:has(#about:not([hidden]))::after {
+    background-size: 100vw 100vh, min(82vw, 34rem) auto;
+    background-position: left top, 96% 100%;
+  }
+  .about-stats-layout { gap: 0.65rem; }
+  .github-contributions { padding: 0.7rem; }
+  .github-contributions__header { align-items: start; flex-direction: column; gap: 0.2rem; }
+  #projects #projects-grid .project-card__image,
+  #projects #other-projects .project-card__image { margin-top: 0.4rem; }
+}
+
+/* Project media uses square image elements, not just square preview frames. */
+#projects #projects-grid .project-card__image img,
+#projects #other-projects .project-card__image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1 / 1;
+  max-width: none;
+  padding: 0;
+  border-radius: 22px;
+  object-position: center;
+}
+#projects #projects-grid .project-card__image img.project-card__logo,
+#projects #other-projects .project-card__image img.project-card__logo { object-fit: contain; }
+#projects #projects-grid .project-card__image img:not(.project-card__logo),
+#projects #other-projects .project-card__image img:not(.project-card__logo) { object-fit: cover; }
+
+/* Pair related detail groups on wide screens; major sections span both columns. */
+#project-overlay .project-overlay__body {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+#project-overlay .project-detail-section--overview,
+#project-overlay .project-detail-section--gallery,
+#project-overlay .project-detail-section--links { grid-column: 1 / -1; }
+#project-overlay .project-detail-copy--full { max-width: 78ch; }
+#project-overlay .project-detail-list--features { padding-left: 1.2rem; }
+#project-overlay .project-detail-gallery { gap: clamp(0.75rem, 1.8vw, 1.25rem); }
+#project-overlay .project-detail-gallery img {
+  display: block;
+  width: 100%;
+  max-height: min(64vh, 34rem);
+  object-fit: contain;
+  background: rgba(3, 9, 18, 0.34);
+}
+
+/* The About artwork stays fixed to the viewport and covers it at every height. */
+body:has(#about:not([hidden]))::after {
+  background-size: 100vw 100vh, cover;
+  background-position: left top, right center;
+}
+@media (max-width: 1024px) {
+  body:has(#about:not([hidden]))::after { background-position: left top, center center; }
+}
+@media (max-width: 768px) {
+  body:has(#about:not([hidden]))::after {
+    background-size: 100vw 100vh, cover;
+    background-position: left top, center center;
+  }
+  #project-overlay .project-detail-gallery img { max-height: none; }
+  #project-overlay .project-overlay__body { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Hero image state: the click reveal stays clipped to the original image box. */
+#profile-stack > .hero__profile-image {
+  opacity: 0;
+  clip-path: circle(0 at 50% 50%);
+  -webkit-mask-image: none;
+  mask-image: none;
+  transform-origin: center;
+  transition: opacity 140ms var(--ease-out), clip-path 140ms var(--ease-out);
+}
+#profile-stack > .hero__profile-image.is-current {
+  z-index: 1;
+  opacity: 1;
+  clip-path: none;
+}
+#profile-stack > .hero__profile-image.is-alternate { z-index: 2; }
+#profile-stack > .hero__profile-image.is-alternate.is-transition-target {
+  z-index: 3;
+  opacity: 1;
+  clip-path: circle(0 at var(--reveal-x, 50%) var(--reveal-y, 50%));
+  transition: none;
+}
+#profile-toggle.is-hovering #profile-stack > .hero__profile-image.is-alternate:not(.is-transition-target) {
+  opacity: 1;
+  clip-path: circle(clamp(72px, 10vw, 88px) at var(--reveal-x, 50%) var(--reveal-y, 50%));
+}
+@media (hover: none), (pointer: coarse) {
+  #profile-toggle.is-hovering #profile-stack > .hero__profile-image.is-alternate:not(.is-transition-target) {
+    clip-path: circle(clamp(82px, 22vw, 112px) at var(--reveal-x, 50%) var(--reveal-y, 50%));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #profile-stack > .hero__profile-image { transition-duration: 80ms; }
 }

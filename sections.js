@@ -42,6 +42,241 @@
     return el ? el.textContent.trim() : "";
   }
 
+  /* About biography journey: SVG stars and path use the native scroll track. */
+  function initAboutBiography() {
+    var bio = document.querySelector("#about .about__bio");
+    var scrollArea = bio && bio.querySelector(".timeline-scroll");
+    var timeline = scrollArea && scrollArea.querySelector(".timeline");
+    var route = scrollArea && scrollArea.querySelector(".timeline__route");
+    var basePath = route && route.querySelector(".timeline__route-base");
+    var progressPath = route && route.querySelector(".timeline__route-progress");
+    var chapterNodes = scrollArea ? Array.from(scrollArea.querySelectorAll(".timeline__item")) : [];
+    var chapters = chapterNodes.map(function (item, index) {
+      var description = item.querySelector(".timeline__text");
+      if (description && !description.id) description.id = "about-bio-description-" + (index + 1);
+      return {
+        item: item,
+        heading: item.querySelector(".timeline__heading"),
+        description: description,
+        star: item.querySelector(".timeline__star")
+      };
+    }).filter(function (chapter) { return chapter.heading && chapter.description && chapter.star; });
+
+    if (!bio || !scrollArea || !timeline || !route || !basePath || !progressPath || !chapters.length) return;
+
+    var activeChapter = null;
+    var updateQueued = false;
+    var routeLength = 0;
+
+    function setActiveChapter(chapter) {
+      if (!chapter || chapter === activeChapter) return;
+      activeChapter = chapter;
+
+      chapters.forEach(function (entry) {
+        var isActive = entry === chapter;
+        entry.item.classList.toggle("is-active", isActive);
+        entry.description.setAttribute("aria-hidden", String(!isActive));
+        if (isActive) {
+          entry.heading.setAttribute("aria-current", "step");
+          entry.heading.setAttribute("aria-describedby", entry.description.id);
+        } else {
+          entry.heading.removeAttribute("aria-current");
+          entry.heading.removeAttribute("aria-describedby");
+        }
+      });
+    }
+
+    // Rebuild the SVG from rendered star centers so the path stays aligned on resize.
+    function updateRouteGeometry() {
+      var areaRect = scrollArea.getBoundingClientRect();
+      var points = chapters.map(function (chapter) {
+        var rect = chapter.star.getBoundingClientRect();
+        return {
+          x: rect.left - areaRect.left + scrollArea.scrollLeft + rect.width / 2,
+          y: rect.top - areaRect.top + scrollArea.scrollTop + rect.height / 2
+        };
+      });
+      var width = Math.max(timeline.scrollWidth, Math.ceil(points[points.length - 1].x));
+      var height = Math.max(timeline.scrollHeight, scrollArea.clientHeight);
+      var pathData = points.map(function (point, index) {
+        return (index === 0 ? "M " : "L ") + point.x.toFixed(1) + " " + point.y.toFixed(1);
+      }).join(" ");
+
+      route.setAttribute("width", String(width));
+      route.setAttribute("height", String(height));
+      route.setAttribute("viewBox", "0 0 " + width + " " + height);
+      route.style.width = width + "px";
+      route.style.height = height + "px";
+      basePath.setAttribute("d", pathData);
+      progressPath.setAttribute("d", pathData);
+      routeLength = progressPath.getTotalLength();
+      progressPath.style.strokeDasharray = routeLength + " " + routeLength;
+      progressPath.style.strokeDashoffset = String(routeLength);
+      updateScrollProgress();
+    }
+
+    // Scroll position controls both the SVG dash and active chapter.
+    function updateScrollProgress() {
+      updateQueued = false;
+      var maxScroll = Math.max(0, scrollArea.scrollWidth - scrollArea.clientWidth);
+      var progress = maxScroll ? Math.max(0, Math.min(1, scrollArea.scrollLeft / maxScroll)) : 0;
+      progressPath.style.strokeDashoffset = String(routeLength * (1 - progress));
+      var chapterIndex = Math.min(chapters.length - 1, Math.floor(progress * (chapters.length - 1) + 0.00001));
+      setActiveChapter(chapters[chapterIndex]);
+    }
+
+    function queueScrollUpdate() {
+      if (updateQueued) return;
+      updateQueued = true;
+      window.requestAnimationFrame(updateScrollProgress);
+    }
+
+    // Horizontal arrows and page keys move along the route without moving the page.
+    function scrollWithKeyboard(event) {
+      var amount = Math.max(40, Math.round(scrollArea.clientWidth * 0.82));
+      var nextPosition;
+
+      if (event.key === "ArrowRight") nextPosition = scrollArea.scrollLeft + 48;
+      else if (event.key === "ArrowLeft") nextPosition = scrollArea.scrollLeft - 48;
+      else if (event.key === "PageDown" || (event.key === " " && !event.shiftKey)) nextPosition = scrollArea.scrollLeft + amount;
+      else if (event.key === "PageUp" || (event.key === " " && event.shiftKey)) nextPosition = scrollArea.scrollLeft - amount;
+      else if (event.key === "Home") nextPosition = 0;
+      else if (event.key === "End") nextPosition = scrollArea.scrollWidth;
+      else return;
+
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      event.preventDefault();
+      scrollArea.scrollLeft = nextPosition;
+      updateScrollProgress();
+    }
+
+    // A vertical wheel gesture over the track becomes horizontal travel.
+    function scrollWithWheel(event) {
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      if (scrollArea.scrollWidth <= scrollArea.clientWidth) return;
+      event.preventDefault();
+      scrollArea.scrollLeft += event.deltaY;
+    }
+
+    bio.classList.add("is-enhanced");
+    chapters.forEach(function (chapter) {
+      chapter.description.setAttribute("aria-hidden", "true");
+    });
+    setActiveChapter(chapters[0]);
+
+    scrollArea.addEventListener("scroll", queueScrollUpdate, { passive: true });
+    scrollArea.addEventListener("keydown", scrollWithKeyboard);
+    scrollArea.addEventListener("wheel", scrollWithWheel, { passive: false });
+    if (typeof ResizeObserver !== "undefined") {
+      var resizeObserver = new ResizeObserver(updateRouteGeometry);
+      // Re-align the route whenever its viewport changes size.
+      scrollArea._timelineResizeObserver = resizeObserver;
+      resizeObserver.observe(scrollArea);
+      updateRouteGeometry();
+    } else {
+      window.addEventListener("resize", updateRouteGeometry);
+      updateRouteGeometry();
+    }
+  }
+
+  /* Load the public contribution calendar for the named GitHub profile. */
+  function initGithubContributions() {
+    var section = document.querySelector(".github-contributions");
+    var status = document.getElementById("github-contributions-status");
+    var total = document.getElementById("github-contributions-total");
+    var chart = document.getElementById("github-contributions-scroll");
+    var months = document.getElementById("github-contributions-months");
+    var grid = document.getElementById("github-contributions-grid");
+    var errorMessage = document.getElementById("github-contributions-error");
+    if (!section || !status || !total || !chart || !months || !grid || !errorMessage) return;
+
+    var username = "Zelycx";
+    var endpoint = "https://github-contributions-api.jogruber.de/v4/" + encodeURIComponent(username) + "?y=last";
+    var dayMilliseconds = 24 * 60 * 60 * 1000;
+
+    function showFailure() {
+      status.hidden = true;
+      chart.hidden = true;
+      total.textContent = "";
+      errorMessage.textContent = "Live contribution data is temporarily unavailable. ";
+      var profileLink = document.createElement("a");
+      profileLink.href = "https://github.com/" + username;
+      profileLink.target = "_blank";
+      profileLink.rel = "noopener noreferrer";
+      profileLink.textContent = "View " + username + " on GitHub.";
+      errorMessage.appendChild(profileLink);
+      errorMessage.hidden = false;
+    }
+
+    function renderCalendar(payload) {
+      if (!payload || !Array.isArray(payload.contributions) || !payload.contributions.length) throw new Error("Invalid contribution response");
+      var contributions = payload.contributions.filter(function (item) {
+        return item && /^\d{4}-\d{2}-\d{2}$/.test(item.date) && Number.isFinite(Number(item.count));
+      }).sort(function (a, b) { return a.date.localeCompare(b.date); });
+      if (!contributions.length) throw new Error("No contribution days returned");
+
+      var byDate = new Map();
+      contributions.forEach(function (item) { byDate.set(item.date, item); });
+      var firstDate = new Date(contributions[0].date + "T00:00:00Z");
+      var lastDate = new Date(contributions[contributions.length - 1].date + "T00:00:00Z");
+      var firstSunday = new Date(firstDate);
+      firstSunday.setUTCDate(firstSunday.getUTCDate() - firstSunday.getUTCDay());
+      var weekCount = Math.ceil((lastDate.getTime() - firstSunday.getTime() + dayMilliseconds) / (7 * dayMilliseconds));
+      var formatter = new Intl.DateTimeFormat(undefined, { month: "short", timeZone: "UTC" });
+      var lastMonth = -1;
+
+      months.replaceChildren();
+      grid.replaceChildren();
+      grid.style.gridTemplateColumns = "repeat(" + weekCount + ", var(--github-cell-size))";
+
+      for (var week = 0; week < weekCount; week += 1) {
+        var weekStart = new Date(firstSunday.getTime() + week * 7 * dayMilliseconds);
+        for (var weekday = 0; weekday < 7; weekday += 1) {
+          var date = new Date(weekStart.getTime() + weekday * dayMilliseconds);
+          var dateKey = date.toISOString().slice(0, 10);
+          var contribution = byDate.get(dateKey);
+
+          if (contribution && date.getUTCMonth() !== lastMonth) {
+            var monthLabel = document.createElement("span");
+            monthLabel.textContent = formatter.format(date);
+            monthLabel.style.gridColumn = String(week + 1);
+            months.appendChild(monthLabel);
+            lastMonth = date.getUTCMonth();
+          }
+
+          var cell = document.createElement("span");
+          cell.className = "github-contributions__day";
+          cell.dataset.level = contribution ? String(Math.max(0, Math.min(4, Number(contribution.level) || 0))) : "empty";
+          cell.style.gridColumn = String(week + 1);
+          cell.style.gridRow = String(weekday + 1);
+          cell.setAttribute("aria-hidden", "true");
+          if (contribution) {
+            var count = Number(contribution.count);
+            cell.title = dateKey + ": " + count + " contribution" + (count === 1 ? "" : "s");
+          }
+          grid.appendChild(cell);
+        }
+      }
+
+      var yearlyTotal = payload.total && (payload.total.lastYear !== undefined ? payload.total.lastYear : payload.total["lastYear"]);
+      if (!Number.isFinite(Number(yearlyTotal))) yearlyTotal = contributions.reduce(function (sum, item) { return sum + Number(item.count); }, 0);
+      total.textContent = Number(yearlyTotal).toLocaleString() + " contributions in the last year";
+      status.hidden = true;
+      errorMessage.hidden = true;
+      chart.hidden = false;
+    }
+
+    // The API reads the public profile calendar; it requires no browser token.
+    fetch(endpoint, { headers: { Accept: "application/json" } })
+      .then(function (response) {
+        if (!response.ok) throw new Error("Contribution service returned " + response.status);
+        return response.json();
+      })
+      .then(renderCalendar)
+      .catch(showFailure)
+      .finally(function () { section.setAttribute("aria-busy", "false"); });
+  }
+
   /* Shared keyboard model for tab lists. Horizontal orientation is used on
      desktop and mobile; Arrow keys wrap, Home/End jump. Selection activation
      is automatic and focus stays on the selected tab. */
@@ -78,8 +313,7 @@
   /* Image-backed game-style selection. Prefer each card's own evidence image;
      otherwise use the documented related project/event asset. No unrelated image. */
   var ACHIEVEMENT_CIEL_LOGO = "Assets/Project%20Images/Project%20Logos/ciel%20logo.png"; // #HACKLaguna selection card (also CIEL project thumbnail)
-  var ACHIEVEMENT_PAYPAL_LOGO_REQUESTED = "Assets/Project%20Images/Project%20Logos/paypal.logo.png"; // PayPal AI Hackathon achievement image (distinct from project thumbnail below)
-  var ACHIEVEMENT_PAYPAL_LOGO_FALLBACK = "Assets/Project%20Images/Project%20Logos/paypal%20logo.png"; // only PayPal asset present in workspace at audit time
+  var ACHIEVEMENT_PAYPAL_LOGO_REQUESTED = "Assets/Project%20Images/Project%20Logos/paypal%20logo.png"; // PayPal AI Hackathon achievement image
 
   // Choose the background image shown on an achievement chapter selector.
   function achievementSelectionImage(card, title) {
@@ -169,17 +403,6 @@
         button.style.backgroundPosition = "center";
         button.style.backgroundRepeat = "no-repeat";
 
-        // Requested `paypal.logo.png` was absent from the workspace at audit time.
-        // Probe it: if it is added later it is used exactly; otherwise fall back
-        // to the only existing PayPal asset so the card never shows a broken image.
-        if (selectionImage === ACHIEVEMENT_PAYPAL_LOGO_REQUESTED) {
-          var paypalProbe = new Image();
-          paypalProbe.onerror = function () {
-            button.style.backgroundImage = 'linear-gradient(180deg, var(--chapter-overlay-top), var(--chapter-overlay-bottom)), url("' + ACHIEVEMENT_PAYPAL_LOGO_FALLBACK + '")';
-            button.dataset.achievementImageFallback = ACHIEVEMENT_PAYPAL_LOGO_FALLBACK;
-          };
-          paypalProbe.src = selectionImage;
-        }
       }
       button.setAttribute("role", "tab");
       button.setAttribute("aria-controls", panelId);
@@ -438,7 +661,7 @@
     "project-ciel-your-safe-space": "Assets/Project%20Images/Project%20Logos/ciel%20logo.png",
     "project-overseer": "Assets/Project%20Images/Project%20Logos/overseer%20logo.png",
     "project-paypal-finance-assistant": "Assets/Project%20Images/Project%20Logos/paypal%20logo.png",
-    "project-queenbee": "Assets/Project%20Images/Project%20Logos/queenbee%20logo.png",
+    "project-queenbee": "Assets/Project%20Images/Project%20Logos/queenbee%20logo.gif",
     "project-aninotsalin": "Assets/Project%20Images/Project%20Logos/aninotsalin%20logo.png",
     "project-popcorn-chill": "Assets/Project%20Images/Project%20Logos/popcorn%20n%20chill%20logo.jpg",
     "project-hollowheart": "Assets/Project%20Images/Project%20Logos/hollowheart%20logo.png",
@@ -521,8 +744,7 @@
       "project-esc-route"
     ];
 
-    var OTHER_PROJECT_CATEGORIES = {
-      "project-ciel-your-safe-space": ["ai-applications", "mobile-development"],
+    var PROJECT_CATEGORIES = {
       "project-overseer": ["agentic-ai", "ai-applications", "web-development", "mobile-development"],
       "project-paypal-finance-assistant": ["ai-applications", "mobile-development"],
       "project-queenbee": ["web-development"],
@@ -533,7 +755,6 @@
       "project-stay": [],
       "project-retail-shop-pos": [],
       "project-shopping-cart-system": [],
-      "project-esc-route": [], // no listed target category matching actual type
       "project-coffee-shop-ordering-system": [],
       "project-library-management-system": [],
       "project-laboratory-software-projects": [],
@@ -576,37 +797,32 @@
       card.classList.remove("project-card--featured-solo");
     });
 
-    // Featured entries are not duplicated in Other Projects.
-    // Assign only supported existing-category mappings.
-    Array.from(otherProjects.querySelectorAll(".project-card")).forEach(function (card) {
-      card.dataset.categories = (OTHER_PROJECT_CATEGORIES[card.id] || []).join(" ");
-    });
-
     var filters = document.querySelector("#projects .project-filters");
     if (!filters) return;
 
-    /* Category navigation belongs exclusively inside expanded Other Projects,
-       above its original project cards; Featured remains independent. */
-    var otherDetails = otherProjects.querySelector(".other-projects__details") || otherProjects;
-    var firstProjectSubsection = otherDetails.querySelector(".project-subsection");
-    var firstOtherGroup = otherDetails.querySelector(".other-projects__grid");
-    var insertionPoint = firstProjectSubsection || firstOtherGroup || null;
-    filters.setAttribute("role", "tablist");
-    filters.setAttribute("aria-label", "Other Projects categories");
-    otherDetails.insertBefore(filters, insertionPoint);
+    // Category navigation stays inside Other Projects and filters that collection only.
+    var filterStatus = document.getElementById("projects-filter-status");
+    filters.setAttribute("role", "group");
+    filters.setAttribute("aria-label", "Filter other projects by category");
 
     var filterButtons = Array.from(filters.querySelectorAll('[data-action="filter-projects"], .filter-button'));
     var otherCards = Array.from(otherProjects.querySelectorAll(".project-card"));
     var activeFilter = "all";
 
-    // Filter Other Projects cards and hide category groups with no visible cards.
+    otherCards.forEach(function (card) {
+      card.dataset.categories = (PROJECT_CATEGORIES[card.id] || []).join(" ");
+    });
+
+    // Filter only Other Projects and hide its empty original subsections.
     function applyProjectFilter(filter) {
       activeFilter = filter || "all";
+      var visibleOther = 0;
       otherCards.forEach(function (card) {
         var categories = (card.dataset.categories || "").split(/\s+/).filter(Boolean);
         var show = activeFilter === "all" || categories.indexOf(activeFilter) !== -1;
         card.hidden = !show;
         if (show) card.classList.add("is-category-visible"); else card.classList.remove("is-category-visible");
+        if (show) visibleOther += 1;
       });
 
       // Hide empty original subsections while preserving their contents/state.
@@ -618,24 +834,24 @@
       filterButtons.forEach(function (button) {
         var active = (button.getAttribute("data-filter") || "all") === activeFilter;
         button.setAttribute("aria-pressed", active ? "true" : "false");
-        button.setAttribute("aria-selected", active ? "true" : "false");
-        button.tabIndex = active ? 0 : -1;
+        button.tabIndex = 0;
         button.classList.toggle("is-active", active);
       });
+
+      if (filterStatus) {
+        if (visibleOther === 0 && activeFilter !== "all") {
+          filterStatus.textContent = "No other projects match this category yet.";
+          filterStatus.hidden = false;
+        } else {
+          filterStatus.hidden = true;
+        }
+      }
     }
 
     filterButtons.forEach(function (button) {
       button.addEventListener("click", function (event) {
         event.preventDefault(); // no URL hash or section change
         applyProjectFilter(button.getAttribute("data-filter") || "all");
-      });
-    });
-
-    filters.addEventListener("keydown", function (event) {
-      handleTabKeydown(event, filterButtons, function (index, moveFocus) {
-        var button = filterButtons[index];
-        applyProjectFilter(button.getAttribute("data-filter") || "all");
-        if (moveFocus) button.focus();
       });
     });
 
@@ -687,8 +903,8 @@
     closeButton.setAttribute("aria-label", "Back to Projects");
     var overlayContent = view.querySelector(".project-overlay__content");
     if (overlayContent) overlayContent.insertBefore(closeButton, categoryEl); // above kicker + project title; no project Details event on Back
-    // Full-screen showcase flow: Back -> kicker -> title -> summary -> media
-    // -> body sections, all in one full-width column (no split halves).
+    // Full-screen showcase flow: Back -> kicker -> title -> summary -> body
+    // sections; evidence images remain in their gallery without a repeated logo.
     if (overlayContent && mediaEl.parentElement !== overlayContent) overlayContent.insertBefore(mediaEl, bodyEl);
 
     var projects = Array.from(document.querySelectorAll("#projects-grid .project-card, #other-projects .project-card"));
@@ -743,23 +959,17 @@
       titleEl.textContent = titleOf(card);
       var description = card.querySelector(".project-card__description");
       descriptionEl.textContent = description ? description.textContent.trim() : "";
-      categoryEl.textContent = "Project details"; // small kicker; category rendered below
+      var sourceCategory = card.querySelector(".project-card__category");
+      categoryEl.textContent = sourceCategory ? sourceCategory.textContent.trim() : "Project details";
       var originalBody = card.querySelector(".project-card__body");
       var clonedBody = originalBody ? originalBody.cloneNode(true) : document.createElement("div");
 
       var detailSources = [];
       try { detailSources = JSON.parse(card.dataset.detailImageSources || "[]"); } catch (e) { detailSources = []; }
-      var sourceImage = detailSources[0] || card.querySelector(".project-card__preview img");
-      var src = sourceImage ? (sourceImage.src || sourceImage.getAttribute("src") || "") : "";
-      if (src) {
-        imageEl.setAttribute("src", src);
-        imageEl.setAttribute("alt", sourceImage.alt || sourceImage.getAttribute("alt") || titleOf(card));
-        mediaEl.hidden = false;
-      } else {
-        imageEl.removeAttribute("src");
-        imageEl.setAttribute("alt", "");
-        mediaEl.hidden = true; // restrained text-first; no placeholder
-      }
+      // Keep the card logo in the listing only; useful source screenshots stay in the gallery below.
+      imageEl.removeAttribute("src");
+      imageEl.setAttribute("alt", "");
+      mediaEl.hidden = true;
 
       bodyEl.replaceChildren();
 
@@ -769,6 +979,16 @@
         if (!nodes.length) return; // optional section omitted; no empty placeholders
         var section = document.createElement("section");
         section.className = "project-detail-section";
+        var sectionLayouts = {
+          "Overview": "overview",
+          "Technologies Used": "technologies",
+          "Features and Functionality": "features",
+          "My Contribution": "contribution",
+          "Achievements and Recognition": "achievements",
+          "Project Images and Evidence": "gallery",
+          "Project Links": "links"
+        };
+        if (sectionLayouts[title]) section.classList.add("project-detail-section--" + sectionLayouts[title]);
         var heading = document.createElement("h3");
         heading.className = "project-detail-section__title";
         heading.textContent = title;
@@ -792,32 +1012,22 @@
         return p;
       }
 
-      // OVERVIEW: original category + FULL description, plus existing status.
+      // OVERVIEW: full original description and status; category stays in the header.
       var overview = [];
       var clonedCategory = clonedBody.querySelector(".project-card__category");
-      if (clonedCategory) {
-        var categoryText = clonedCategory.textContent.trim();
-        clonedCategory.remove();
-        if (categoryText) {
-          var categoryLine = document.createElement("p");
-          categoryLine.className = "project-detail-category";
-          categoryLine.textContent = categoryText;
-          overview.push(categoryLine);
-        }
-      }
+      if (clonedCategory) clonedCategory.remove();
       if (description) {
         var fullDescription = document.createElement("p");
         fullDescription.className = "project-detail-copy project-detail-copy--full";
         fullDescription.innerHTML = description.innerHTML; // original full description, not truncated
         overview.push(fullDescription);
       }
-      appendSection("Overview", overview);
-
       var statusNodes = Array.from(clonedBody.querySelectorAll(".project-card__status")).map(function (source) {
         return clonedParagraph(source, "project-detail-copy"); // cloned original status; `.project-card__label` inside remains
       });
       // `clonedParagraph` moves children; cloned source is disposable. Original card untouched.
-      appendSection("Project Status", statusNodes);
+      overview = overview.concat(statusNodes);
+      appendSection("Overview", overview);
 
       // TECHNOLOGIES: actual `.project-card__tags`, compact chips, no invented skills.
       var tags = clonedBody.querySelector(".project-card__tags");
@@ -877,11 +1087,8 @@
         row.appendChild(source.cloneNode(true)); // preserve actual cloned anchor + label + href + target/rel
         linkNodes.push(row);
       });
-      appendSection("Project Links", linkNodes);
-
-      // Project Images + Evidence. Card thumbnail is shown large above. Additional
-      // images are rendered ONLY if genuinely present in original project body or
-      // captured original preview evidence. No logo is substituted for evidence.
+      // Project Images + Evidence. Preserve only original screenshots and evidence;
+      // the listing logo is not repeated as a detail intro image or gallery item.
       var bodyImageSources = originalBody ? Array.from(originalBody.querySelectorAll("img")) : [];
       var gallerySources = [];
       detailSources.forEach(function (source) { gallerySources.push(source); });
@@ -909,6 +1116,8 @@
         });
         appendSection("Project Images and Evidence", [gallery]);
       }
+      // Keep external destinations at the end, after the evidence gallery.
+      appendSection("Project Links", linkNodes);
     }
 
     // Save the listing state, then display the selected project details.
@@ -1186,7 +1395,8 @@
       layer.className = "contact-bg-layer";
       layer.setAttribute("aria-hidden", "true");
       layer.style.backgroundImage = overlayFor(theme) + ', url("' + theme.src + '")';
-      layer.style.backgroundSize = "cover";
+      // Each rotating image keeps its own fixed viewport background box.
+      layer.style.backgroundSize = "100vw 100vh, cover";
       layer.style.backgroundPosition = "center";
       layer.style.backgroundRepeat = "no-repeat";
       return layer;
@@ -1194,8 +1404,10 @@
 
     var layers = [layerFor(themes[0]), layerFor(themes[1])];
     layers[0].classList.add("is-active");
-    contact.insertBefore(layers[1], contact.firstChild);
-    contact.insertBefore(layers[0], contact.firstChild);
+    // Keep the fixed layers outside the animated section so transforms on
+    // Contact cannot turn its content box into the layers' positioning area.
+    document.body.insertBefore(layers[1], document.body.firstChild);
+    document.body.insertBefore(layers[0], document.body.firstChild);
 
     var currentIndex = 0;
     var activeLayer = layers[0];
@@ -1386,6 +1598,8 @@
   }
 
   ready(function () {
+    initAboutBiography();
+
     // Hero contact + Contact section: same shared copy behavior.
     addPhoneCopy(document.querySelector(".hero__social"), "hero__social-item", "hero__social-link");
     addPhoneCopy(document.querySelector("#contact .contact__list--links"), "contact__item contact__item--phone", "contact__link contact__link--icon contact__link--no-icon");
@@ -1417,6 +1631,7 @@
     initTechnologyConveyor();
     initAchievementGalleryScroll();
     initContactBackgrounds(); // Contact-only GitHub -> Google -> LinkedIn rotation
+    initGithubContributions();
     initProjectsRedesign();
     initProjectDetailViews(); // replaces per-card dropdowns + reusable modal with dedicated views
     initLightbox();

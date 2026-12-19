@@ -1,281 +1,149 @@
-/* =========================================================================
-   CIEL PORTFOLIO — script.js
-
-   This file handles the Hero profile image toggle and its pointer reveal.
-   Other interactive features are grouped in sections.js, navigation.js,
-   and motion.js.
-
-   ---------------------------------------------------------------------
-   About disclosures use native <details>. Project cards begin as HTML and
-   sections.js moves and renders their content in the shared project view.
-   Skill categories, achievement chapters, phone copying, Contact backgrounds,
-   image viewing, section navigation, and reveals have separate feature files.
-   ---------------------------------------------------------------------
-
-   HTML + JS connection (see index.html):
-     <button id="profile-toggle" data... aria-pressed="false"> wraps
-     <img id="profile-image" src="...Profile.png">. Clicking the button runs
-     toggleProfileImage(), which swaps the <img> "src" and flips
-     aria-pressed on the <button>. No CSS class changes.
-   ========================================================================= */
-
+/* Hero profile image toggle: keeps both local portraits layered in one fixed box. */
 (function () {
   "use strict";
 
-  /* ------------------------- PAGE ELEMENTS -------------------------
-     The two hero elements this script needs. Everything is found once,
-     safely; if either is missing the script simply does nothing. */
+  var button = document.getElementById("profile-toggle");
+  var stack = document.getElementById("profile-stack");
+  var defaultImage = document.getElementById("profile-image");
+  var rimuruImage = document.getElementById("profile-rimuru");
+  if (!button || !stack || !defaultImage || !rimuruImage || !Element.prototype.animate) return;
 
-  // Button that wraps the profile image. Clicking it toggles the image.
-  var profileToggleButton = document.getElementById("profile-toggle"); // #profile-toggle in index.html
+  var isAnimating = false;
+  var hoverCapable = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+  var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  var easing = getComputedStyle(document.documentElement).getPropertyValue("--ease-out").trim() || "cubic-bezier(0.23, 1, 0.32, 1)";
 
-  // The actual <img> whose "src" is swapped. #profile-image in index.html.
-  var profileImage = document.getElementById("profile-image");
-
-  /* ------------------------- PROFILE IMAGE -------------------------
-     Switches between the two EXISTING local image files. No images are
-     created, renamed, moved, or generated. */
-
-  // Default image shown on load. Existing file; not renamed.
-  var PROFILE_DEFAULT_SRC = "Assets/Profile Images/Profile.png";
-
-  // Image shown after clicking once. Existing file; not renamed.
-  var PROFILE_RIMURU_SRC = "Assets/Profile Images/Profile-Rimuru.png";
-
-  // Swaps the image source and updates aria-pressed for assistive tech.
-  function toggleProfileImage(event) {
-    // aria-pressed "true" means we are currently showing the Rimuru image.
-    var isShowingRimuru = profileToggleButton.getAttribute("aria-pressed") === "true";
-
-    if (isShowingRimuru) {
-      // Currently Rimuru -> return to the default image.
-      profileImage.setAttribute("src", PROFILE_DEFAULT_SRC);
-      profileToggleButton.setAttribute("aria-pressed", "false");
-    } else {
-      // Currently default -> show the Rimuru image.
-      profileImage.setAttribute("src", PROFILE_RIMURU_SRC);
-      profileToggleButton.setAttribute("aria-pressed", "true");
-    }
-
-    // ONE existing click handler drives both preserved toggle + click-origin reveal.
-    // `toggleProfileReveal` is invoked after the preserved src/aria toggle above.
-    toggleProfileReveal(event);
+  function activeImage() {
+    return stack.querySelector(".hero__profile-image.is-current");
   }
 
-  /* ------------------------- SETUP -------------------------
-     Wire one click listener. Loaded with `defer`, so the DOM already exists. */
-
-  // Safety: do nothing if the expected elements are not in the HTML.
-  if (!profileToggleButton || !profileImage) {
-    return;
+  function alternateImage() {
+    return stack.querySelector(".hero__profile-image.is-alternate");
   }
 
-  // Clicking #profile-toggle calls toggleProfileImage(). Native <button>,
-  // so Enter/Space keyboard activation works automatically.
-  profileToggleButton.addEventListener("click", toggleProfileImage);
-
-  /* ----------------- CURSOR-FOLLOWING PROFILE REVEAL -----------------
-     Extend, don't replace, the existing click toggle above.
-     Pointer coordinates are relative to #profile-stack, not the viewport.
-     CSS paints actual existing Profile-Rimuru.png as an aligned overlay and
-     masks ONLY that overlay; Profile.png remains complete underneath.
-     No extra DOM per pointer move, no dependency, no duplicate listeners.
-
-     FLUID FOLLOW: pointer events update `revealTarget`; `requestAnimationFrame`
-     separately updates `revealCurrent`. Frame-rate-independent exponential
-     interpolation smooths slightly-behind motion. The loop stops at rest,
-     on pointer leave, or on blur. CSS opacity smooths entrance/exit; reduced
-     motion disables those transitions without breaking image reveal. */
-
-  // The aligned two-image box; falls back to the button if markup is reused.
-  var profileStack = document.getElementById("profile-stack") || profileToggleButton;
-
-  var revealTargetX = 0;
-  var revealTargetY = 0;
-  var revealCurrentX = 0;
-  var revealCurrentY = 0;
-  var revealRadiusCurrent = 0;
-  var revealRadiusTarget = 0;
-  var revealRadiusBase = 88;
-  var revealClickActive = false;
-  var revealClickOriginX = 0;
-  var revealClickOriginY = 0;
-  var PROFILE_REVEAL_RADIUS_SMOOTHING = 12;
-  var revealFrame = null;
-  var revealLastTime = null;
-  var revealActive = false;
-  var revealInitialized = false;
-  var revealReducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var PROFILE_REVEAL_SMOOTHING = 16;       // higher = less lag; responsive not instant
-  var PROFILE_REVEAL_MAX_DELTA = 0.05;     // clamp frame gaps for consistent easing
-  var PROFILE_REVEAL_EPSILON = 0.08;       // stop when effectively at rest
-
-  // Write the current reveal center and size to the existing profile button.
-  function applyProfileRevealPosition() {
-    profileToggleButton.style.setProperty("--reveal-x", revealCurrentX + "px");
-    profileToggleButton.style.setProperty("--reveal-y", revealCurrentY + "px");
-    profileToggleButton.style.setProperty("--reveal-radius", revealRadiusCurrent + "px");
+  function updateAccessibleState() {
+    var current = activeImage();
+    var showingRimuru = current === rimuruImage;
+    var alternate = alternateImage();
+    button.setAttribute("aria-pressed", String(showingRimuru));
+    button.setAttribute("aria-label", showingRimuru ? "Show original profile image" : "Show alternate profile image");
+    current.removeAttribute("aria-hidden");
+    alternate.setAttribute("aria-hidden", "true");
+    current.alt = showingRimuru ? "Alternate profile portrait" : "Portrait of John Ezekiel M. Yorong";
+    alternate.alt = "";
   }
 
-  // Pointer input only changes the target; rendering happens once per frame.
-  function setProfileRevealTarget(event) {
-    var rect = profileStack.getBoundingClientRect();
-    var width = rect.width || 1;
-    var height = rect.height || 1;
-    var x = event.clientX - rect.left;
-    var y = event.clientY - rect.top;
-
-    // Keep the mask center inside the actual resized image box.
-    if (x < 0) x = 0; else if (x > width) x = width;
-    if (y < 0) y = 0; else if (y > height) y = height;
-
-    revealTargetX = x;
-    revealTargetY = y;
-
-    if (!revealInitialized || revealReducedMotion) {
-      revealCurrentX = x;
-      revealCurrentY = y;
-      revealInitialized = true;
-      applyProfileRevealPosition();
-    }
-
-    startProfileRevealAnimation();
+  function pointInStack(event) {
+    var rect = stack.getBoundingClientRect();
+    var x = event && event.detail !== 0 ? event.clientX - rect.left : rect.width / 2;
+    var y = event && event.detail !== 0 ? event.clientY - rect.top : rect.height / 2;
+    return {
+      x: Math.max(0, Math.min(rect.width, x)),
+      y: Math.max(0, Math.min(rect.height, y))
+    };
   }
 
-  // Start one animation frame loop only when movement is needed.
-  function startProfileRevealAnimation() {
-    if (revealFrame !== null || !revealActive) return;
-    revealLastTime = null;
-    revealFrame = window.requestAnimationFrame(updateProfileRevealFrame);
+  function setHoverPoint(event) {
+    var point = pointInStack(event);
+    button.style.setProperty("--reveal-x", point.x + "px");
+    button.style.setProperty("--reveal-y", point.y + "px");
+    button.classList.add("is-hovering");
   }
 
-  // Ease the reveal mask toward the pointer target and stop when it settles.
-  function updateProfileRevealFrame(time) {
-    revealFrame = null;
-    if (!revealActive) return;
-
-    var previousTime = revealLastTime;
-    revealLastTime = time;
-    var deltaTime = previousTime === null ? 1 / 60 : Math.min((time - previousTime) / 1000, PROFILE_REVEAL_MAX_DELTA);
-    if (deltaTime < 0) deltaTime = 1 / 60;
-
-    var radiusFactor = 1 - Math.exp(-PROFILE_REVEAL_RADIUS_SMOOTHING * deltaTime);
-
-    if (revealReducedMotion) {
-      revealCurrentX = revealTargetX;
-      revealCurrentY = revealTargetY;
-      revealRadiusCurrent = revealRadiusTarget;
-    } else {
-      // Exponential easing is independent of display refresh rate.
-      var factor = 1 - Math.exp(-PROFILE_REVEAL_SMOOTHING * deltaTime);
-      revealCurrentX += (revealTargetX - revealCurrentX) * factor;
-      revealCurrentY += (revealTargetY - revealCurrentY) * factor;
-      revealRadiusCurrent += (revealRadiusTarget - revealRadiusCurrent) * radiusFactor;
-    }
-
-    applyProfileRevealPosition();
-
-    var distanceX = revealTargetX - revealCurrentX;
-    var distanceY = revealTargetY - revealCurrentY;
-    var radiusDistance = revealRadiusTarget - revealRadiusCurrent;
-    if (distanceX * distanceX + distanceY * distanceY <= PROFILE_REVEAL_EPSILON * PROFILE_REVEAL_EPSILON && Math.abs(radiusDistance) <= PROFILE_REVEAL_EPSILON) {
-      revealCurrentX = revealTargetX;
-      revealCurrentY = revealTargetY;
-      revealRadiusCurrent = revealRadiusTarget;
-      applyProfileRevealPosition();
-      return; // no idle animation loop
-    }
-
-    revealFrame = window.requestAnimationFrame(updateProfileRevealFrame);
+  function animate(element, keyframes, duration, animations) {
+    var motion = element.animate(keyframes, { duration: duration, easing: easing, fill: "forwards" });
+    animations.push(motion);
+    return motion.finished;
   }
 
-  // Show the Rimuru image around a mouse or pen pointer while hovering.
-  function showProfileReveal(event) {
-    revealActive = true;
-    profileToggleButton.classList.add("is-revealing");
-    // `revealRadiusBase` is configuration, never read back from an animated CSS variable.
-    if (!revealClickActive) {
-      revealRadiusTarget = revealRadiusBase;
-      revealRadiusCurrent = 0; // clean predictable state; no inherited growth
-    }
-    setProfileRevealTarget(event);
-  }
+  async function toggleProfileImage(event) {
+    if (isAnimating) return;
+    isAnimating = true;
+    button.setAttribute("aria-busy", "true");
+    button.classList.remove("is-hovering");
 
-  // CLICK ORIGIN: expand a soft circle smoothly from the actual click point.
-  // Called by the existing click handler, not a second competing listener.
-  // Repeated click at same point collapses; a click at another point restarts.
-  function toggleProfileReveal(event) {
-    var rect = profileStack.getBoundingClientRect();
-    var hasPointerPosition = event && typeof event.clientX === "number" && typeof event.clientY === "number" && (event.detail !== 0 || event.clientX !== 0 || event.clientY !== 0);
-    var pointerX = hasPointerPosition ? event.clientX - rect.left : revealCurrentX;
-    var pointerY = hasPointerPosition ? event.clientY - rect.top : revealCurrentY;
+    var current = activeImage();
+    var next = alternateImage();
+    var point = pointInStack(event);
+    var width = stack.clientWidth;
+    var height = stack.clientHeight;
+    // The farthest corner determines a circle large enough to cover every edge.
+    var radius = Math.ceil(Math.max(
+      Math.hypot(point.x, point.y),
+      Math.hypot(width - point.x, point.y),
+      Math.hypot(point.x, height - point.y),
+      Math.hypot(width - point.x, height - point.y)
+    )) + 1;
+    var reduce = reducedMotion.matches;
+    var enlarged = reduce ? 1.012 : 1.045;
+    var settled = reduce ? 1.004 : 1.01;
+    var initialDuration = reduce ? 120 : 400;
+    var revealDuration = reduce ? 180 : 750;
+    var settleDuration = reduce ? 100 : 300;
+    var animations = [];
+    var switched = false;
 
-    if (revealClickActive) {
-      var moved = hasPointerPosition && (Math.abs(pointerX - revealClickOriginX) > 1 || Math.abs(pointerY - revealClickOriginY) > 1);
-      if (!moved) {
-        hideProfileReveal();
-        return;
-      }
-      // Smooth restart at new origin; no cancellation/snap. Existing toggle still ran.
-    } else {
-      revealClickActive = true;
-    }
+    button.style.setProperty("--reveal-x", point.x + "px");
+    button.style.setProperty("--reveal-y", point.y + "px");
+    next.classList.add("is-transition-target");
 
-    revealActive = true;
-    profileToggleButton.classList.add("is-revealing", "is-reveal-expanded");
+    try {
+      // Slightly enlarge the current portrait first, within the clipped image area.
+      await animate(current, [
+        { transform: "scale(1)" },
+        { transform: "scale(" + enlarged + ")" }
+      ], initialDuration, animations);
 
-    // One fixed maximum radius. Repeated clicks reset to zero; they never accumulate.
-    revealRadiusTarget = revealRadiusBase;
-    revealRadiusCurrent = 0; // no instant full reveal; expand outward from click
-    revealClickOriginX = pointerX;
-    revealClickOriginY = pointerY;
+      // Expand the alternate portrait from the click point as both images settle.
+      var origin = "" + point.x + "px " + point.y + "px";
+      await Promise.all([
+        animate(current, [
+          { transform: "scale(" + enlarged + ")" },
+          { transform: "scale(" + settled + ")" }
+        ], revealDuration, animations),
+        animate(next, [
+          { transform: "scale(" + enlarged + ")", clipPath: "circle(0px at " + origin + ")" },
+          { transform: "scale(" + settled + ")", clipPath: "circle(" + radius + "px at " + origin + ")" }
+        ], revealDuration, animations)
+      ]);
 
-    // Native keyboard click has no pointer coordinate; retain current position.
-    if (hasPointerPosition) setProfileRevealTarget(event);
-    else startProfileRevealAnimation();
-  }
+      current.classList.remove("is-current");
+      current.classList.add("is-alternate");
+      next.classList.remove("is-alternate", "is-transition-target");
+      next.classList.add("is-current");
+      updateAccessibleState();
+      switched = true;
 
-  // Hide and reset the reveal mask when the pointer or focus leaves the control.
-  function hideProfileReveal() {
-    revealActive = false;
-    revealClickActive = false;
-    profileToggleButton.classList.remove("is-revealing", "is-reveal-expanded");
-    revealRadiusTarget = 0;
-    revealRadiusCurrent = 0; // reset; repeated clicks cannot accumulate size
-    if (revealFrame !== null) {
-      window.cancelAnimationFrame(revealFrame);
-      revealFrame = null;
+      // Finish with the new portrait at its exact original scale and position.
+      await animate(next, [
+        { transform: "scale(" + settled + ")" },
+        { transform: "scale(1)" }
+      ], settleDuration, animations);
+    } catch (error) {
+      // If a browser cancels an animation unexpectedly, keep a stable complete image.
+      if (!switched) next.classList.remove("is-transition-target");
+      updateAccessibleState();
+    } finally {
+      animations.forEach(function (motion) { motion.cancel(); });
+      button.setAttribute("aria-busy", "false");
+      isAnimating = false;
     }
   }
 
-  // Native `.focus-visible` styling is untouched; keyboard click still works.
-  var hoverCapable = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+  button.addEventListener("click", toggleProfileImage);
 
-  profileToggleButton.addEventListener("pointerenter", function (event) {
-    if (!hoverCapable || event.pointerType === "touch") return;
-    showProfileReveal(event);
-  });
+  // Keep the existing small cursor-origin preview for fine pointers.
+  if (hoverCapable) {
+    button.addEventListener("pointerenter", function (event) {
+      if (!isAnimating) setHoverPoint(event);
+    });
+    button.addEventListener("pointermove", function (event) {
+      if (!isAnimating) setHoverPoint(event);
+    });
+    button.addEventListener("pointerleave", function () {
+      if (!isAnimating) button.classList.remove("is-hovering");
+    });
+  }
 
-  profileToggleButton.addEventListener("pointermove", function (event) {
-    if (!revealActive) return;
-    setProfileRevealTarget(event);
-  });
-
-  profileToggleButton.addEventListener("pointerleave", function (event) {
-    // On touch, leaving after a tap must not immediately undo tap activation.
-    if (event.pointerType === "touch" || !hoverCapable) return;
-    hideProfileReveal();
-  });
-
-  profileToggleButton.addEventListener("pointercancel", hideProfileReveal);
-
-  // Appropriate mobile interaction; does not prevent scrolling or existing click.
-  // `click` alone owns toggling so touch does not conflict with reveal state.
-  profileToggleButton.addEventListener("pointerdown", function (event) {
-    if (event.pointerType !== "touch" && event.pointerType !== "pen") return;
-    setProfileRevealTarget(event);
-  });
-
-  // Hide reveal on keyboard blur; native button remains accessible.
-  profileToggleButton.addEventListener("blur", hideProfileReveal);
+  updateAccessibleState();
 })();
